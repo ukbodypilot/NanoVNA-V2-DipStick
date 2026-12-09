@@ -71,6 +71,7 @@ static const struct { const char *name; freq_t f; } dt_loss_tbl[] = {
 #define DT_C_MPS      299792458.0f
 
 enum { M_CHECK, M_MULTI, M_TUNE, M_CABLE, M_COAXT, M_SAVED, M_SWR, M_SMITH, M_RX, M_CAL, M_SETTINGS, M_COUNT };
+#define DT_VERSION "DT-1.07"      // shown on the About screen (H4 and V2 builds)
 // Settings entries
 #ifdef DT_V2
 // V2_2: no dimmable backlight, no SD card, no H4 generator chip: those entries
@@ -553,7 +554,7 @@ static void dt_build_model(void) {
     M.items[S_BRIGHT].label = "Brightness";         M.items[S_BRIGHT].value = bright;
 #ifdef DT_V2
     // The SAA-2N's panel sits the other way round from the H4's: its upright
-    // view is DipStick's alternative rotation, which is the V2 default (globals.cpp)
+    // view is the alternative rotation, which the V2 host sets as its default
     M.items[S_SCREEN].label = "Screen";             M.items[S_SCREEN].value = (DT_CFG_FLAGS & DT_FLAG_ROT_ALT) ? "Normal" : "Flipped";
 #else
     M.items[S_SCREEN].label = "Screen";             M.items[S_SCREEN].value = (DT_CFG_FLAGS & DT_FLAG_ROT_ALT) ? "Flipped" : "Ports on top";
@@ -588,9 +589,9 @@ static void dt_build_model(void) {
     M.screen = DT_SCR_ABOUT; M.title = "ABOUT";
     M.stamp = U.about_taps >= 5;                     // easter egg: tap the About screen 5 times
 #ifdef DT_V2
-    M.version = "DT-1.07 \x80 V2_2 / SAA-2N port";
+    M.version = DT_VERSION " \x80 V2_2 / SAA-2N port";
 #else
-    M.version = "DT-1.07 \x80 NanoVNA-D 1.2.52";
+    M.version = DT_VERSION " \x80 NanoVNA-D 1.2.52";
 #endif
     dt_set_keys("BACK", NULL, NULL, NULL);
     break;
