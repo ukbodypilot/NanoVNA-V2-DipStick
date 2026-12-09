@@ -12,7 +12,7 @@ if [ "$MODE" = stock ]; then
   FLAGS="$COMMON -DSAVEAREA_MAX=7"; DT=0
 else
   LD=./gd32f303cc_with_bootloader_saa2n.ld
-  FLAGS="$COMMON -DSAVEAREA_MAX=5 -DSAVEAREA_BYTES_CFG=12288 -DAPP_FLASH_END=0x08030800"; DT=1
+  FLAGS="$COMMON -DSAVEAREA_MAX=5 -DSAVEAREA_BYTES_CFG=12288 -DAPP_FLASH_END=0x08030000"; DT=1
 fi
 # libopencm3: its top Makefile mis-quotes SRCLIBDIR under make 4.4, build it directly
 for t in gd32/f3_nofpu; do

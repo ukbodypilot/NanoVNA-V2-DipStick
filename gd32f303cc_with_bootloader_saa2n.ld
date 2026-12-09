@@ -10,7 +10,7 @@ MEMORY
 	16KB reserved at start for bootloader. SAA-2N DipStick layout: app 0x08004000-0x080307FF.
 	128KB reserved at end for user data (18K * 7 + 2K).
 	*/
-	rom (rx) : ORIGIN = 0x08004000, LENGTH = 0x2C800 /* 178K: up to USERFLASH_BEGIN 0x08030800 (5 x 12K slots + 2K config) */
+	rom (rx) : ORIGIN = 0x08004000, LENGTH = 0x2C000 /* 176K: up to 0x08030000; then DipStick results 2K, config 2K, 5 x 12K slots */
 }
 SECTIONS
 {
