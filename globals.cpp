@@ -23,7 +23,10 @@ config_t config = {
 #endif
   .default_loadcal =   0,
   .harmonic_freq_threshold = 300000000,
-  .ui_options =        0,
+#ifndef DEFAULT_UI_OPTIONS
+#define DEFAULT_UI_OPTIONS 0
+#endif
+  .ui_options =        DEFAULT_UI_OPTIONS,  // SAA-2N (Zeenko) panel is mounted 180 deg: build with -DDEFAULT_UI_OPTIONS=UI_OPTIONS_FLIP
   .checksum =          0
 };
 

@@ -55,6 +55,7 @@
 #endif
 
 #include <libopencm3/stm32/timer.h>
+#include <libopencm3/stm32/rcc.h>
 #include <libopencm3/cm3/scb.h>
 #include <libopencm3/cm3/vector.h>
 
@@ -849,6 +850,11 @@ static void setVNASweepToUSB() {
 #endif
 }
 static void cmdRegisterWrite(int address) {
+	// RESCUE: same command as the bootloader's reboot (write 0x5e to 0xef), but
+	// from the app it reboots INTO the bootloader (warm entry, enumerates fine).
+	if(address == 0xef && registers[0xef & registersSizeMask] == 0x5e) {
+		UIActions::enterBootload();
+	}
 	if(address == 0xee) {
 		usbCaptureMode = true;
 #pragma pack(push, 1)
@@ -1550,6 +1556,20 @@ bool cpu_enable_fpu(void)
 
 int main(void) {
 	bool shouldShowDmesg = false;
+
+	// RESCUE: cold-boot hold-LEFT bootload fails USB enumeration on the SAA-2N,
+	// a warm (soft-reset) entry works. Holding jog CENTER or RIGHT at power-on
+	// does a warm entry. Runs before boardInit() so a board-init hang can't block it.
+	rcc_periph_clock_enable(RCC_GPIOB);
+	pinMode(board::LEVER_CENTER, INPUT_PULLUP);
+	pinMode(board::LEVER_RIGHT, INPUT_PULLUP);
+	for(volatile int i = 0; i < 20000; i++);
+	if(digitalRead(board::LEVER_CENTER) == board::LEVER_POLARITY ||
+	   digitalRead(board::LEVER_RIGHT) == board::LEVER_POLARITY) {
+		bootloaderBootloadIndicator = BOOTLOADER_BOOTLOAD_MAGIC;
+		SCB_AIRCR = SCB_AIRCR_VECTKEY | SCB_AIRCR_SYSRESETREQ;
+		while(true);
+	}
 
 #ifndef GD32F3_NOFPU
 	if(cpu_enable_fpu()) {
