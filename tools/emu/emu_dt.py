@@ -1,0 +1,147 @@
+#!/usr/bin/env python3
+"""Run the DipStick UI of a V2_2 DT image in Unicorn and save its screens as PNGs.
+
+Executes the real firmware code: the startup .data copy, the C++ constructors,
+then dt_ui_start(), dt_ui_draw() and the input path (dt_host_push_event +
+dt_host_input) with scripted jog/touch events. Only hardware-facing functions
+are replaced: lcd_bulk (captured into a framebuffer), ili9341_set_madctl
+(recorded), flash saves, sweep/calibration waits, delay, touch reads.
+
+Usage: emu_dt.py binary.bin binary.elf outdir [script]
+script: comma list of steps: R L C LONG (jog right/left/click/long press),
+        T:x:y (touch, landscape x,y), P:x:y (touch, portrait x,y), SWEEP (a sweep finished), SHOT:name
+"""
+import os, struct, subprocess, sys
+from unicorn import *
+from unicorn.arm_const import *
+from PIL import Image
+
+img_path, elf, outdir = sys.argv[1:4]
+script = sys.argv[4] if len(sys.argv) > 4 else "SHOT:start,R,SHOT:r1,C,SHOT:c1,LONG,SHOT:back"
+os.makedirs(outdir, exist_ok=True)
+
+syms = {}
+for line in subprocess.run(['arm-none-eabi-nm', '-C', elf], capture_output=True, text=True).stdout.splitlines():
+    p = line.split(' ', 2)
+    if len(p) == 3:
+        name = p[2].split('(')[0] if '(' in p[2] and not p[2].startswith('(') else p[2]
+        syms.setdefault(name, int(p[0], 16))
+        syms.setdefault(p[2], int(p[0], 16))
+def S(n): return syms[n]
+
+FLASH, APP, RAM = 0x08000000, 0x08004000, 0x20000000
+RET = 0x08000100                      # return trap (bootloader area, never executed)
+code = open(img_path, 'rb').read()
+uc = Uc(UC_ARCH_ARM, UC_MODE_THUMB | UC_MODE_MCLASS)
+uc.mem_map(FLASH, 256 * 1024)
+uc.mem_write(FLASH, b'\xff' * 256 * 1024)          # erased flash: no saved slots or config
+uc.mem_map(RAM, 64 * 1024)
+uc.mem_map(0x40000000, 0x30000)
+uc.mem_map(0xE0000000, 0x100000)
+uc.mem_write(APP, code)
+# startup: .data copy (bss is already zero)
+d0, d1, la = S('_data'), S('_edata'), S('_data_loadaddr')
+uc.mem_write(d0, bytes(uc.mem_read(la, d1 - d0)))
+
+state = {'madctl': [], 'touch': None, 'bulks': 0, 'steps': 0}
+fb = Image.new('RGB', (480, 480), (255, 0, 255))
+extent = [0, 0]
+
+def ret(uc, val=None):
+    if val is not None: uc.reg_write(UC_ARM_REG_R0, val & 0xffffffff)
+    uc.reg_write(UC_ARM_REG_PC, uc.reg_read(UC_ARM_REG_LR))
+
+def h_lcd_bulk(uc, addr, size, _):
+    x, y, w, h = [uc.reg_read(r) for r in (UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3)]
+    x, y = (x ^ 0x80000000) - 0x80000000 if x & 0x80000000 else x, y
+    assert 0 < w * h <= 2048, (x, y, w, h)
+    raw = bytes(uc.mem_read(S('ili9341_spi_buffers'), w * h * 2))
+    for i in range(w * h):
+        v = (raw[2 * i] << 8) | raw[2 * i + 1]          # buffer is byte-swapped RGB565
+        px, py = x + i % w, y + i // w
+        if 0 <= px < 480 and 0 <= py < 480:
+            fb.putpixel((px, py), (((v >> 11) & 31) * 255 // 31, ((v >> 5) & 63) * 255 // 63, (v & 31) * 255 // 31))
+    extent[0] = max(extent[0], x + w); extent[1] = max(extent[1], y + h)
+    state['bulks'] += 1
+    ret(uc)
+
+def h_madctl(uc, addr, size, _):
+    state['madctl'].append(uc.reg_read(UC_ARM_REG_R0) & 0xff); ret(uc)
+
+def h_touch(uc, addr, size, _):
+    t = state['touch']
+    if t is None: ret(uc, 0); return
+    rx, ry = t
+    uc.mem_write(uc.reg_read(UC_ARM_REG_R0), struct.pack('<H', rx))
+    uc.mem_write(uc.reg_read(UC_ARM_REG_R1), struct.pack('<H', ry))
+    state['touch'] = None                                  # one read while held, then lifted
+    ret(uc, 1)
+
+hooks = {
+    'lcd_bulk': h_lcd_bulk,
+    'ili9341_set_madctl': h_madctl,
+    'UIHW::touchPosition': h_touch,
+}
+for n in ['config_save', 'UIActions::config_save', 'UIActions::caldata_save', 'UIActions::set_sweep_frequency',
+          'UIActions::set_sweep_points', 'dt_host_sweep_blocking', 'dt_host_collect_blocking', 'delay',
+          'UIActions::enterBootload']:
+    if n in syms: hooks[n] = lambda uc, a, s, _: ret(uc, 0)
+    else: print('no symbol', n)
+for n, fn in hooks.items():
+    a = S(n) & ~1
+    uc.hook_add(UC_HOOK_CODE, fn, begin=a, end=a)
+
+def on_bad(uc, access, addr, size, value, _):
+    print(f'BAD MEMORY access={access} addr={addr:#x} pc={uc.reg_read(UC_ARM_REG_PC):#x}')
+    return False
+uc.hook_add(UC_HOOK_MEM_INVALID, on_bad)
+
+def call(fn, *args, limit=60_000_000):
+    a = fn if isinstance(fn, int) else S(fn)
+    regs = [UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3]
+    for r, v in zip(regs, args): uc.reg_write(r, v & 0xffffffff)
+    uc.reg_write(UC_ARM_REG_SP, 0x2000BF00)
+    uc.reg_write(UC_ARM_REG_LR, RET | 1)
+    uc.emu_start(a | 1, RET, count=limit)
+    pc = uc.reg_read(UC_ARM_REG_PC)
+    if pc != RET:
+        raise SystemExit(f'{fn}: did not return (pc={pc:#x}): stuck or ran past the step limit')
+    return uc.reg_read(UC_ARM_REG_R0)
+
+# C++ constructors, as the reset handler runs them
+ia, ie = S('__init_array_start'), S('__init_array_end')
+for p in range(ia, ie, 4):
+    f = struct.unpack('<I', uc.mem_read(p, 4))[0]
+    if f not in (0, 0xffffffff): call(f & ~1)
+
+def shot(name):
+    w, h = extent if extent[0] else (480, 480)
+    fb.crop((0, 0, w, h)).save(os.path.join(outdir, name + '.png'))
+    print(f'{name}: {w}x{h}  madctl={[hex(m) for m in state["madctl"]]}  strips={state["bulks"]}')
+
+EV = {'R': (3, 1), 'L': (2, 1), 'C': (4, 3), 'LONG': (4, 5)}
+def event(btn, typ):
+    call(S('dt_host_push_event(UIHW::UIEvent)'), btn | (typ << 8))
+    call('dt_host_input')
+
+def raw_for(lx, ly):                    # inverse of read_touch, with the defaults (FLIP on)
+    cal = struct.unpack('<4h', uc.mem_read(S('config') + 20, 8))   # config_t.touch_cal
+    px, py = 480 - lx, 320 - ly                                      # build default: FLIP on
+    return int(px * cal[2] / 16 + cal[0]), int(py * cal[3] / 16 + cal[1])
+
+call('dt_ui_start')
+for step in script.split(','):
+    if step.startswith('SHOT:'): shot(step[5:])
+    elif step == 'SWEEP': call('dt_ui_draw', 1)
+    elif step.startswith(('T:', 'P:')):
+        k, x, y = step.split(':')
+        x, y = int(x), int(y)
+        if k == 'P':                                       # portrait -> landscape, as dt_touch_to_portrait inverts it
+            alt = state['madctl'] and state['madctl'][-1] & 0x40   # MX: DipStick's alternative portrait
+            x, y = (479 - y, x) if alt else (y, 319 - x)
+        state['touch'] = raw_for(x, y)                     # landscape coordinates, as the panel reports
+        call(S('dt_host_push_event(UIHW::UIEvent)'), 1 | (1 << 8))
+        call('dt_host_input')
+    else:
+        event(*EV[step])
+print('ok')

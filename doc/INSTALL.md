@@ -1,0 +1,77 @@
+# Installing DipStick on a NanoVNA V2_2 / SAA-2N
+
+## Before you start
+
+- **What you lose:** your saved calibrations and the touch calibration. That
+  is everything a V2_2 stores. There is no factory data in the flash, so
+  nothing needs backing up: you recalibrate with the kit that came with the
+  unit (about a minute per range).
+- **Your way back:** keep a copy of your unit's factory firmware. For the
+  SAA-2N, Zeenko publishes it on [zeenko.tech](https://zeenko.tech/); flash it
+  the same way as below to go back.
+- **You need:** a USB cable, Python 3 with `pyserial` (`pip install pyserial`),
+  and `bootload_firmware.py` from this repository. Tested from Linux; macOS
+  should work the same. On Windows the script needs a small change (it uses
+  the Unix-only `tty` module), or use another V2 flashing tool.
+
+## 1. Put the unit in its bootloader
+
+The bootloader is a small program at the start of the flash. Flashing never
+overwrites it.
+
+| Running | How |
+|---|---|
+| Zeenko's firmware | CONFIG > SETTINGS > BOOTLOAD > RESET AND ENTER BOOT |
+| Stock V2 firmware | CONFIG > BOOTLOAD |
+| This firmware | Settings > Firmware update, press twice (the screen goes dark) |
+| This firmware, over USB | `python3 tools/enter_bootloader.py /dev/ttyACM0` |
+| This firmware, won't start | hold the jog **in** or **right** while switching on |
+
+**SAA-2N note:** the usual V2 trick, holding the jog **left** while switching
+on, does start the bootloader, but on the SAA-2N we tested the bootloader then
+fails to connect over USB (Linux: `device descriptor read/64, error -32`;
+Windows: "Device Descriptor Request Failed"). Starting it from a running
+firmware works every time, which is why this firmware adds the jog in/right
+power-on path and the USB command above.
+
+In the bootloader the screen stays dark, and `python3 tools/probe.py
+/dev/ttyACM0` reports `fw_major = 255`.
+
+## 2. Flash
+
+```
+python3 bootload_firmware.py -s /dev/ttyACM0 -f saa2n-dipstick-V2-0.1.bin
+```
+
+(`/dev/ttyACM0` on Linux, `/dev/cu.usbmodem…` on macOS.) It prints a row of
+dots, then `Resetting`, and the unit starts DipStick.
+
+**Don't switch the unit off while it flashes.** If only the USB connection
+drops, the unit should still be in the bootloader: plug back in and run the
+same command again. If the power goes off partway, the half-written image may not
+start, and on the SAA-2N the jog-left power-on bootloader can't connect over
+USB (see above), so recovery would then need an SWD programmer. The jog
+in/right rescue lives inside the firmware image, so it only helps once a
+complete image is on the unit.
+
+## 3. First start
+
+1. **Screen.** It should be upright. If not, Settings > Screen > CHANGE. Use
+   the jog: push it to move, press it in to select.
+2. **Touch.** Settings > Touch calibration, then tap the two corners as asked.
+   (The touch calibration from the factory firmware doesn't carry over.)
+3. **Calibrate.** Main menu > Calibrate, pick a range, attach OPEN, SHORT and
+   LOAD to PORT 1 as asked. Check it: with the LOAD on PORT 1, Antenna Check
+   should read SWR 1.0.
+
+## Updating
+
+Settings > Firmware update (press twice), then step 2 with the new file. Your
+calibrations and settings are kept, unless the release notes say the flash
+layout changed.
+
+## Screenshots over USB
+
+```
+python3 tools/screenshot.py /dev/ttyACM0 screen.png    # needs Pillow
+```

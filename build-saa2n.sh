@@ -1,7 +1,7 @@
 #!/bin/bash
 # Build the SAA-2N (Zeenko NanoVNA V2_2, 4" ST7796) firmware.
 #   ./build-saa2n.sh          DipStick build (DT=1), new 5 x 12K slot layout
-#   ./build-saa2n.sh stock    stock V2 UI, original layout (what's on the unit now)
+#   ./build-saa2n.sh stock    stock V2 UI, original 7 x 18K slot layout
 # Output: binary.bin, linked at 0x08004000 (checked below).
 set -euo pipefail
 cd "$(dirname "$0")"
