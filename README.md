@@ -16,7 +16,7 @@ support. Everything this port builds on is listed under [Credits](#credits).
 > [here](../../issues) instead. If DipStick is useful to you, thank its author
 > through the links on its About screen.
 
-**Current version: V2-0.2** (test release), based on DipStick **DT-1.08**.
+**Current version: V2-0.3** (test release), based on DipStick **DT-1.08**.
 What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
 | Main menu | Bands | Calibrate | Calibration wizard |
@@ -80,11 +80,11 @@ unchanged too. See [doc/PORTING.md](doc/PORTING.md) for exactly what changed.
 Full steps, including how to get back to the factory firmware:
 **[doc/INSTALL.md](doc/INSTALL.md)**. In short:
 
-1. Download `saa2n-dipstick-V2-0.2.bin` from the [Releases](../../releases) page.
+1. Download `saa2n-dipstick-V2-0.3.bin` from the [Releases](../../releases) page.
 2. Put the unit in its bootloader. From Zeenko's firmware: CONFIG > SETTINGS >
    BOOTLOAD > RESET AND ENTER BOOT. From this firmware: Settings > Firmware
    update, pressed twice.
-3. `python3 bootload_firmware.py -s /dev/ttyACM0 -f saa2n-dipstick-V2-0.2.bin`
+3. `python3 bootload_firmware.py -s /dev/ttyACM0 -f saa2n-dipstick-V2-0.3.bin`
 4. On first start: Settings > Touch calibration, then Calibrate.
 
 Flashing replaces the factory firmware and erases your saved calibrations and

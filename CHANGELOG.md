@@ -4,7 +4,7 @@ Versions are `V2-x.y`, each based on a DipStick release (DT-x.yz). DipStick's
 own changes are in
 [its changelog](https://github.com/HamRadioDude/NanoVNA-DipStick/blob/main/CHANGELOG-DT.md).
 
-## V2-0.3 (unreleased)
+## V2-0.3 (test release)
 
 - Settings > Firmware update now shows a FIRMWARE UPDATE screen before it
   starts the bootloader, and the screen stays up in the bootloader. Before,
@@ -14,6 +14,8 @@ own changes are in
   long side, with the arrow on PORT 1, the lower one.
 - INSTALL: what the screen shows in the bootloader for each way in (white
   after a jog-held power-on). None of them is a failure.
+- Tested on the unit (flashed over V2-0.1, calibration and settings kept):
+  the update screen, the port picture, Antenna Check with the MODE row.
 
 ## V2-0.2 (test release)
 
