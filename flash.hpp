@@ -11,7 +11,13 @@
 #endif
 
 // allocated bytes per save area. must be a multiple of the flash page size (2048)
-constexpr uint32_t SAVEAREA_BYTES = 18432;
+// SAA-2N DipStick build: -DSAVEAREA_BYTES_CFG=12288 (properties_t is ~11.2 KB at
+// 201 points), so 5 slots + config end at 0x08030800 and the app gets 178 KB.
+#ifndef SAVEAREA_BYTES_CFG
+#define SAVEAREA_BYTES_CFG 18432
+#endif
+constexpr uint32_t SAVEAREA_BYTES = SAVEAREA_BYTES_CFG;
+static_assert(SAVEAREA_BYTES % 2048 == 0, "SAVEAREA_BYTES must be a multiple of the flash page size");
 
 // total bytes of save areas
 constexpr uint32_t SAVETOTAL_BYTES = SAVEAREA_BYTES * SAVEAREA_MAX;
@@ -43,3 +49,9 @@ int flash_config_save(void);
 int flash_config_recall(void);
 
 void flash_clear_user(void);
+
+// The linker script's rom region must end exactly where the save areas begin.
+// Builds with a custom layout pass -DAPP_FLASH_END=<address> to check it.
+#ifdef APP_FLASH_END
+static_assert(USERFLASH_BEGIN == APP_FLASH_END, "save areas overlap or leave a gap after the app region");
+#endif

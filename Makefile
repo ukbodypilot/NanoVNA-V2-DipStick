@@ -32,6 +32,12 @@ OBJS += $(BOARDNAME)/board.o \
     xpt2046.o \
     $(NULL)
 
+# DipStick UI (SAA-2N build, see build-saa2n.sh): DT=1
+ifeq ($(DT),1)
+OBJS += dt/dt_gfx.o dt/dt_fonts.o dt/dt_screens.o
+CPPFLAGS += -DDT_V2 -Idt
+endif
+
 OBJS	+= \
 	$(MCULIB)/dma_adc.o \
 	$(MCULIB)/dma_driver.o \
@@ -80,7 +86,7 @@ gitversion.hpp: .git/HEAD .git/index
 	echo "#define GITURL \"$(GITURL)\"" >> $@
 
 clean:
-	$(Q)$(RM) -rf binary.* *.o $(BOARDNAME)/*.o
+	$(Q)$(RM) -rf binary.* *.o $(BOARDNAME)/*.o dt/*.o
 
 dist-clean: clean
 	make -C $(OPENCM3_DIR) clean
