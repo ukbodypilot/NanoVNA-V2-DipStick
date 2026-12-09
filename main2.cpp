@@ -876,7 +876,11 @@ static void cmdRegisterWrite(int address) {
 			uint16_t width;
 			uint16_t height;
 			uint8_t pixelFormat;
+#ifdef DT_V2
+		} meta = { LCD_HEIGHT, LCD_WIDTH, 16 };   // DipStick draws in portrait
+#else
 		} meta = { LCD_WIDTH, LCD_HEIGHT, 16 };
+#endif
 #pragma pack(pop)
 		serial.print((char*) &meta, sizeof(meta));
 
