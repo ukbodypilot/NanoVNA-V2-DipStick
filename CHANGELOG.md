@@ -4,6 +4,17 @@ Versions are `V2-x.y`, each based on a DipStick release (DT-x.yz). DipStick's
 own changes are in
 [its changelog](https://github.com/HamRadioDude/NanoVNA-DipStick/blob/main/CHANGELOG-DT.md).
 
+## V2-0.3 (unreleased)
+
+- Settings > Firmware update now shows a FIRMWARE UPDATE screen before it
+  starts the bootloader, and the screen stays up in the bootloader. Before,
+  the screen froze on Settings ("press again"), which looked as if nothing had
+  happened. The bootloader was in fact running.
+- Calibration wizard: the picture shows the SAA-2N's ports, on the right-hand
+  long side, with the arrow on PORT 1, the lower one.
+- INSTALL: what the screen shows in the bootloader for each way in (white
+  after a jog-held power-on). None of them is a failure.
+
 ## V2-0.2 (test release)
 
 Brings the port up to DipStick DT-1.08. DipStick's own files now come straight

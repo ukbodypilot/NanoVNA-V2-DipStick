@@ -23,7 +23,7 @@ overwrites it.
 |---|---|
 | Zeenko's firmware | CONFIG > SETTINGS > BOOTLOAD > RESET AND ENTER BOOT |
 | Stock V2 firmware | CONFIG > BOOTLOAD |
-| This firmware | Settings > Firmware update, press twice (the screen goes dark) |
+| This firmware | Settings > Firmware update, press twice (a FIRMWARE UPDATE screen stays up) |
 | This firmware, over USB | `python3 tools/enter_bootloader.py /dev/ttyACM0` |
 | This firmware, won't start | hold the jog **in** or **right** while switching on |
 
@@ -34,8 +34,18 @@ Windows: "Device Descriptor Request Failed"). Starting it from a running
 firmware works every time, which is why this firmware adds the jog in/right
 power-on path and the USB command above.
 
-In the bootloader the screen stays dark, and `python3 tools/probe.py
-/dev/ttyACM0` reports `fw_major = 255`.
+The bootloader itself never draws on the screen, and the screen keeps whatever
+was on it, so what you see depends on how you got there:
+
+| Way in | Screen in the bootloader |
+|---|---|
+| Settings > Firmware update (V2-0.3 on) | FIRMWARE UPDATE, Bootloader ready |
+| Settings > Firmware update (V2-0.1, V2-0.2) | stays on the Settings screen ("press again") |
+| `tools/enter_bootloader.py` over USB | stays on whatever was showing |
+| Jog in or right held at power-on | **white** (the screen is never set up) |
+
+None of these is a failure. To check, `python3 tools/probe.py /dev/ttyACM0`
+reports `fw_major = 255` in the bootloader (1 in DipStick).
 
 ## 2. Flash
 

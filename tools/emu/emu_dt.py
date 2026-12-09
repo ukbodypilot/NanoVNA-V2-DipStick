@@ -77,8 +77,33 @@ def h_touch(uc, addr, size, _):
     state['touch'] = None                                  # one read while held, then lifted
     ret(uc, 1)
 
+def h_ili_bulk(uc, addr, size, _):
+    # the V2 driver's own path (text drawn by the host, e.g. the firmware-update screen):
+    # same as lcd_bulk, but the pixels are wherever ili9341_spi_buffer points
+    x, y, w, h = [uc.reg_read(r) for r in (UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3)]
+    assert 0 < w * h <= 2048, (x, y, w, h)
+    buf = struct.unpack('<I', bytes(uc.mem_read(S('ili9341_spi_buffer'), 4)))[0]
+    raw = bytes(uc.mem_read(buf, w * h * 2))
+    for i in range(w * h):
+        v = (raw[2 * i] << 8) | raw[2 * i + 1]
+        px, py = x + i % w, y + i // w
+        if 0 <= px < 480 and 0 <= py < 480:
+            fb.putpixel((px, py), (((v >> 11) & 31) * 255 // 31, ((v >> 5) & 63) * 255 // 63, (v & 31) * 255 // 31))
+    state['bulks'] += 1
+    ret(uc)
+
+def h_ili_fill(uc, addr, size, _):
+    x, y, w, h = [uc.reg_read(r) for r in (UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3)]
+    c = struct.unpack('<I', bytes(uc.mem_read(uc.reg_read(UC_ARM_REG_SP), 4)))[0] & 0xffff
+    v = ((c & 0xff) << 8) | (c >> 8)                       # RGB565() colours are byte-swapped
+    rgb = (((v >> 11) & 31) * 255 // 31, ((v >> 5) & 63) * 255 // 63, (v & 31) * 255 // 31)
+    fb.paste(rgb, (max(x, 0), max(y, 0), min(x + w, 480), min(y + h, 480)))
+    ret(uc)
+
 hooks = {
     'lcd_bulk': h_lcd_bulk,
+    'ili9341_bulk': h_ili_bulk,
+    'ili9341_fill': h_ili_fill,
     'ili9341_set_madctl': h_madctl,
     'UIHW::touchPosition': h_touch,
 }
@@ -90,9 +115,17 @@ for n in ['config_save', 'UIActions::config_save', 'UIActions::caldata_save', 'U
 for n, fn in hooks.items():
     a = S(n) & ~1
     uc.hook_add(UC_HOOK_CODE, fn, begin=a, end=a)
+# ili9341_spi_wait_bulk is a small_function the board code binds at init (not run here):
+# bind it (on entry to ui_enter_dfu, the only caller here) to a 'bx lr' stub in RAM above the real 48 KB (object -> vtable -> call)
+STUB = RAM + 0xF000
+uc.mem_write(STUB, struct.pack('<H', 0x4770))                       # bx lr
+uc.mem_write(STUB + 0x10, struct.pack('<I', STUB | 1))              # vtable[0] = call()
+def h_bind_wait(uc, addr, size, _):                                  # after the constructors reset it
+    uc.mem_write(S('ili9341_spi_wait_bulk'), struct.pack('<I', STUB + 0x10))
+uc.hook_add(UC_HOOK_CODE, h_bind_wait, begin=S('ui_enter_dfu') & ~1, end=S('ui_enter_dfu') & ~1)
 
 def on_bad(uc, access, addr, size, value, _):
-    print(f'BAD MEMORY access={access} addr={addr:#x} pc={uc.reg_read(UC_ARM_REG_PC):#x}')
+    print(f'BAD MEMORY access={access} addr={addr:#x} pc={uc.reg_read(UC_ARM_REG_PC):#x} lr={uc.reg_read(UC_ARM_REG_LR):#x} r0={uc.reg_read(UC_ARM_REG_R0):#x}')
     return False
 uc.hook_add(UC_HOOK_MEM_INVALID, on_bad)
 

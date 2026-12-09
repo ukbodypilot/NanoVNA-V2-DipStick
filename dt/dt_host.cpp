@@ -267,7 +267,7 @@ static bool wait_touch_raw(uint16_t *x, uint16_t *y) {
 }
 static void corner_screen(int cx, int cy, const char *msg, int tx, int ty) {
 	ili9341_set_foreground(0xffff);
-	ili9341_set_background(0x0000);
+	ili9341_set_background(RGB565(0, 0, 0));
 	ili9341_fill(0, 0, LCD_WIDTH, LCD_HEIGHT, 0x0000);
 	int dx = cx ? -32 : 32, dy = cy ? -32 : 32;
 	ili9341_line(cx, cy, cx, cy + dy);
@@ -292,7 +292,28 @@ void ui_touch_cal_exec(void) {
 	UIActions::config_save();
 }
 void dt_ui_mode_normal(void) {}
-void ui_enter_dfu(void) { UIActions::enterBootload(); }
+// The bootloader never touches the screen and the panel keeps its picture
+// through the reset, so draw what the bootloader can't: like the stock
+// firmware's DFU text, this stays up until the unit restarts. Drawn in the
+// current (portrait, 320 x 480) rotation: the driver doesn't clip to LCD_WIDTH.
+void ui_enter_dfu(void) {
+	ili9341_spi_wait_bulk();
+	ili9341_spi_buffer = ili9341_spi_buffers;
+	ili9341_fill(0, 0, 320, 480, RGB565(0, 0, 0));
+	ili9341_set_background(RGB565(0, 0, 0));
+	ili9341_set_foreground(RGB565(255, 212, 0));            // DipStick yellow
+	ili9341_drawstring_size("FIRMWARE", 16, 40, 3);
+	ili9341_drawstring_size("UPDATE", 16, 78, 3);
+	ili9341_set_foreground(0xffff);
+	ili9341_drawstring_size("Bootloader ready.", 16, 130, 2);
+	ili9341_drawstring_size("Connect USB and run", 16, 170, 2);
+	ili9341_drawstring_size("bootload_firmware.py", 16, 194, 2);
+	ili9341_set_foreground(RGB565(176, 176, 176));
+	ili9341_drawstring_size("To cancel: switch off", 16, 250, 2);
+	ili9341_drawstring_size("and on again.", 16, 274, 2);
+	ili9341_spi_wait_bulk();
+	UIActions::enterBootload();
+}
 
 //------------------------------------------------------------------------------
 // Saved results: one flash page just below the config and save areas
