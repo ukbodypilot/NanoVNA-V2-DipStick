@@ -4,7 +4,7 @@ Versions are `V2-x.y`, each based on a DipStick release (DT-x.yz). DipStick's
 own changes are in
 [its changelog](https://github.com/HamRadioDude/NanoVNA-DipStick/blob/main/CHANGELOG-DT.md).
 
-## V2-0.3 (test release)
+## V2-0.3 (first full release)
 
 - Settings > Firmware update now shows a FIRMWARE UPDATE screen before it
   starts the bootloader, and the screen stays up in the bootloader. Before,
