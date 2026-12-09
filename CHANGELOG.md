@@ -4,6 +4,26 @@ Versions are `V2-x.y`, each based on a DipStick release (DT-x.yz). DipStick's
 own changes are in
 [its changelog](https://github.com/HamRadioDude/NanoVNA-DipStick/blob/main/CHANGELOG-DT.md).
 
+## V2-0.2 (test release)
+
+Brings the port up to DipStick DT-1.08. DipStick's own files now come straight
+from DipStick, where the V2 changes are a build option (`DT_V2`, merged
+upstream as PR #14).
+
+- Antenna Check MODE: pick CW, DIGITAL, SSB, AM or FM and the target snaps to
+  the middle of that slice of the IARU band plan. Push the jog or tap MODE to
+  step through the modes, tap TARGET to recenter. (Contributed to DipStick by
+  whelgeson.)
+- Settings > ITU region: Region 1, 2 or 3 band plans for the MODE targets and
+  for band edges that differ by region (160m, 80m, 40m, 2m, 70cm). Region 2
+  (the Americas) by default, which is how V2-0.1 behaved.
+- Calibrated page: long band names fit their box.
+- About shows DT-1.08.
+- Updating from V2-0.1 keeps your calibrations and settings: the flash layout
+  is unchanged.
+- Checked in the emulator (screens, ITU setting, power-on rescue, bootloader).
+  Not yet tested on the unit.
+
 ## V2-0.1 (test release)
 
 First port of DipStick DT-1.07 to the NanoVNA V2_2, tested on a Zeenko SAA-2N.

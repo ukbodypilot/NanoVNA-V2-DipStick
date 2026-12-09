@@ -17,6 +17,17 @@
 #define DT_W 320
 #define DT_H 480
 
+// The screens are laid out on a 320 x 480 grid. A denser panel draws the same layout with
+// more real pixels: DT_SCALE2 is real pixels per layout pixel, times two.
+//   2 = one to one (the H4)      3 = one and a half (the 480 x 800 NanoVNA-F V2, 480 x 720 used)
+// Bigger scales need fonts drawn at that scale (tools/dtfont.py <dir> 1.5).
+#ifndef DT_SCALE2
+#define DT_SCALE2 2
+#endif
+#define DT_PX(v) (((v) * DT_SCALE2) >> 1)     // layout coordinate -> real pixel
+#define DT_DW DT_PX(DT_W)                     // real pixels across and down
+#define DT_DH DT_PX(DT_H)
+
 typedef uint16_t dt_color_t;                 // standard RGB565
 #define DT_RGB(r, g, b) ((dt_color_t)((((r) & 0xF8) << 8) | (((g) & 0xFC) << 3) | ((b) >> 3)))
 
@@ -47,8 +58,9 @@ int  dt_text_width(const dt_font_t *f, const char *s);
 // Copy a string into the frame's text pool (for strings built on the stack)
 const char *dt_strdup(const char *s);
 
-// Render rows [y0, y1) through a pixel buffer of buf_pixels pixels.
-// flush() receives each finished band: pixels are byte-swapped RGB565, ready for the LCD.
+// Render layout rows [y0, y1) through a pixel buffer of buf_pixels pixels.
+// flush() receives each finished band, DT_DW real pixels wide, y and h in real pixels:
+// pixels are byte-swapped RGB565, ready for the LCD.
 typedef void (*dt_flush_t)(int y, int h, const uint16_t *buf);
 void dt_gfx_render(int y0, int y1, uint16_t *buf, int buf_pixels, dt_flush_t flush);
 

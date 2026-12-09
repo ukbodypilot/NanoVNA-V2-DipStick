@@ -40,7 +40,7 @@ In the bootloader the screen stays dark, and `python3 tools/probe.py
 ## 2. Flash
 
 ```
-python3 bootload_firmware.py -s /dev/ttyACM0 -f saa2n-dipstick-V2-0.1.bin
+python3 bootload_firmware.py -s /dev/ttyACM0 -f saa2n-dipstick-V2-0.2.bin
 ```
 
 (`/dev/ttyACM0` on Linux, `/dev/cu.usbmodem…` on macOS.) It prints a row of

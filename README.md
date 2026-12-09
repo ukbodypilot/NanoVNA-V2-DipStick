@@ -16,7 +16,7 @@ support. Everything this port builds on is listed under [Credits](#credits).
 > [here](../../issues) instead. If DipStick is useful to you, thank its author
 > through the links on its About screen.
 
-**Current version: V2-0.1** (test release), based on DipStick **DT-1.07**.
+**Current version: V2-0.2** (test release), based on DipStick **DT-1.08**.
 What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
 | Main menu | Bands | Calibrate | Calibration wizard |
@@ -43,16 +43,18 @@ USB, is [here](doc/img/real-unit-main-menu.png). The measurement screens
 
 ## What you get
 
-Everything in DipStick DT-1.07 that the V2_2's hardware can do:
+Everything in DipStick DT-1.08 that the V2_2's hardware can do:
 
 - **Calibration wizard**: OPEN, SHORT, LOAD on PORT 1, with a check that
   catches the wrong part. Saved by range: **HF all bands** (1.5–31 MHz),
   **VHF/UHF** (45–475 MHz), **LoRa/33cm** (800–1000 MHz), the new
   **1 to 3 GHz** (23 cm, 2.4 GHz), or one band.
 - **Antenna Check**: big SWR at your target frequency, best SWR and where it
-  is, impedance, 2:1 bandwidth, a lengthen / shorten hint.
+  is, impedance, 2:1 bandwidth, a lengthen / shorten hint. MODE (CW, digital,
+  SSB, AM, FM) puts the target in the middle of that part of the band plan.
 - **Band presets** from 160 m to 23 cm, LoRa 433/868/915, Airband, MURS,
-  Marine, GMRS/FRS and CB.
+  Marine, GMRS/FRS and CB, with band edges and MODE targets for your ITU
+  region (Settings > ITU region; Region 2, the Americas, by default).
 - **Multi-band scan, Tune Mode, SWR / Smith / R + jX charts, Cable Check,
   Coax Test, Saved Results**, help pages, themes, 75 Ω reference.
 
@@ -78,11 +80,11 @@ unchanged too. See [doc/PORTING.md](doc/PORTING.md) for exactly what changed.
 Full steps, including how to get back to the factory firmware:
 **[doc/INSTALL.md](doc/INSTALL.md)**. In short:
 
-1. Download `saa2n-dipstick-V2-0.1.bin` from the [Releases](../../releases) page.
+1. Download `saa2n-dipstick-V2-0.2.bin` from the [Releases](../../releases) page.
 2. Put the unit in its bootloader. From Zeenko's firmware: CONFIG > SETTINGS >
    BOOTLOAD > RESET AND ENTER BOOT. From this firmware: Settings > Firmware
    update, pressed twice.
-3. `python3 bootload_firmware.py -s /dev/ttyACM0 -f saa2n-dipstick-V2-0.1.bin`
+3. `python3 bootload_firmware.py -s /dev/ttyACM0 -f saa2n-dipstick-V2-0.2.bin`
 4. On first start: Settings > Touch calibration, then Calibrate.
 
 Flashing replaces the factory firmware and erases your saved calibrations and
@@ -134,7 +136,7 @@ the PC emulator that renders every screen from the real firmware image:
 
 | File | What it does |
 |---|---|
-| `dt/dt_ui.c`, `dt/dt_analyzer.c` | DipStick's interface and analysis, from DT-1.07; V2 changes marked `DT_V2` |
+| `dt/dt_ui.c`, `dt/dt_analyzer.c` | DipStick's interface and analysis, from DT-1.08; V2 changes marked `DT_V2` |
 | `dt/dt_screens.c`, `dt/dt_gfx.c`, `dt/dt_fonts.c`, `dt/dt_qr.c` | DipStick's screen drawing, renderer, fonts and QR codes, unchanged |
 | `dt/dt_host.h` | What DipStick's C code sees of the V2 firmware |
 | `dt/dt_core.c` | Builds `dt_ui.c` and `dt_analyzer.c` as one unit, plus the input bridge |

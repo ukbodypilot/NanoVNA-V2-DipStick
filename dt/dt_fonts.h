@@ -13,5 +13,6 @@ extern const dt_font_t dt_font_big;   // 700 20px, line 25
 extern const dt_font_t dt_font_body;   // 400 13px, line 17
 extern const dt_font_t dt_font_bodyb;   // 700 13px, line 17
 extern const dt_font_t dt_font_small;   // 400 11px, line 15
+extern const dt_font_t dt_font_smallb;   // 700 11px, line 15
 extern const dt_font_t dt_font_star16;   // 700 16px, line 21
 extern const dt_font_t dt_font_star24;   // 700 24px, line 30

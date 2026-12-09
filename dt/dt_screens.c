@@ -176,10 +176,13 @@ static void soft_keys(const dt_model_t *m) {
 }
 
 // Row with a label on the left and a value on the right
-static void row(int y, int h, const char *label, const char *value, dt_color_t vc) {
-  dt_text(18, y + (h - dt_font_body.height) / 2, &dt_font_body, T->muted, DT_LEFT, label);
+static void row_at(int y, int h, int lx, const char *label, const char *value, dt_color_t vc) {
+  dt_text(lx, y + (h - dt_font_body.height) / 2, &dt_font_body, T->muted, DT_LEFT, label);
   if (value) dt_text(DT_W - 14, y + (h - dt_font_body.height) / 2, &dt_font_body, vc, DT_RIGHT, value);
   dt_hline(0, y + h - 1, DT_W, 1, T->rule);
+}
+static void row(int y, int h, const char *label, const char *value, dt_color_t vc) {
+  row_at(y, h, 18, label, value, vc);
 }
 
 // Highlighted row background with the accent bar on the left
@@ -319,9 +322,9 @@ static void build_list(const dt_model_t *m, int row_h) {
 // Antenna check
 //------------------------------------------------------------------------------
 #define G_X 12
-#define G_Y 322
+#define G_Y 336                              // room for the MODE sub-row above the graph
 #define G_W 296
-#define G_H 100
+#define G_H 92
 
 static int graph_x(const dt_model_t *m, uint32_t f) {
   if (m->f1 <= m->f0) return G_X;
@@ -396,6 +399,8 @@ static void build_check(const dt_model_t *m) {
   y += rh;
   dt_fmt_freq(b2, m->target);
   row(y, rh, "TARGET", dt_strdup(b2), T->accent_text); y += rh;
+  // MODE is a sub of TARGET: indented, snaps the target into that band-plan segment
+  row_at(y, DT_CHECK_MODE_H, 32, "MODE (TAP OR PUSH)", m->mode ? m->mode : "-", T->accent_text); y += DT_CHECK_MODE_H;
   // Action row: trim hint
   int ah = 41;
   if (m->uncal) {
@@ -567,6 +572,15 @@ static void build_tune(const dt_model_t *m) {
 
 static const char *const cal_part[3] = {"OPEN", "SHORT", "LOAD"};
 
+#ifdef DT_FV2
+static void port_arrow(void) {
+  // NanoVNA-F V2: say which port, without pointing (the unit can be held more than one way)
+  dt_text(DT_W / 2, 26, &dt_font_big, T->accent_text, DT_CENTER, "PORT 1");
+  dt_text(DT_W / 2, 54, &dt_font_small, T->muted, DT_CENTER, "S11 " MDOT " PORT 2 is not used");
+}
+#define DT_PORT1_HINT "Screw the OPEN onto PORT 1. Finger-tight is enough."
+#else
+#define DT_PORT1_HINT "Screw the OPEN onto PORT 1, the connector the arrow points at. Finger-tight is enough."
 static void port_arrow(void) {
   // H4 held with the ports on top: PORT 1 (S11) top right, PORT 2 top left
   static const int16_t arrow[] = {281, 2, 305, 32, 291, 32, 291, 84, 271, 84, 271, 32, 257, 32};
@@ -578,6 +592,7 @@ static void port_arrow(void) {
   dt_text(61, 20, &dt_font_small, T->muted, DT_CENTER, "PORT 2");
   dt_text(61, 34, &dt_font_small, T->muted, DT_CENTER, "not used");
 }
+#endif
 
 static void cal_header(const dt_model_t *m, int y, const char *right) {
   char b[48], *p;
@@ -598,7 +613,7 @@ static void build_cal_step(const dt_model_t *m) {
   dt_text(18, 126, &dt_font_title, T->strong, DT_LEFT, dt_strdup(b));
   if (m->cal_step == 0)
     wrap(18, 168, DT_W - 36, &dt_font_body, T->para,
-         "Screw the OPEN onto PORT 1, the connector the arrow points at. Finger-tight is enough.", 18);
+         DT_PORT1_HINT, 18);
   else {
     p = cat(b, "Swap in the "); p = cat(p, cal_part[m->cal_step]); cat(p, " on PORT 1, then press MEASURE.");
     wrap(18, 168, DT_W - 36, &dt_font_body, T->para, dt_strdup(b), 18);
@@ -685,13 +700,17 @@ static void build_cal_done(const dt_model_t *m) {
   y += rh;
   row(y, rh, "READY BANDS", m->cal_bands, T->text); y += rh;
   y += 14;
-  int cw = 56, ch = 26, gap = 4;
+  // Five to a row; a long name ("GMRS/FRS") gets a wider box, and the row wraps when it is full
+  int cw = 56, ch = 26, gap = 4, cx = 18, cy = y;
   for (int i = 0; i < m->cal_band_n; i++) {
-    int cx = 18 + (i % 5) * (cw + gap), cy = y + (i / 5) * (ch + gap);
-    dt_frame(cx, cy, cw, ch, 1, T->good);
-    dt_text(cx + cw / 2, cy + (ch - dt_font_body.height) / 2, &dt_font_body, T->good, DT_CENTER, m->cal_band_list[i]);
+    int w = dt_text_width(&dt_font_body, m->cal_band_list[i]) + 12;
+    if (w < cw) w = cw;
+    if (cx + w > DT_W - 6 && cx > 18) { cx = 18; cy += ch + gap; }
+    dt_frame(cx, cy, w, ch, 1, T->good);
+    dt_text(cx + w / 2, cy + (ch - dt_font_body.height) / 2, &dt_font_body, T->good, DT_CENTER, m->cal_band_list[i]);
+    cx += w + gap;
   }
-  y += ((m->cal_band_n + 4) / 5) * (ch + gap) + 12;
+  y = cy + (m->cal_band_n ? ch + gap : 0) + 12;
   wrap(18, y, DT_W - 36, &dt_font_body, T->para,
        "Every band preset in this range now uses this calibration. Redo it only if you change cables or adapters.", 18);
   soft_keys(m);
@@ -717,7 +736,9 @@ static void build_about(const dt_model_t *m) {
   dt_hline(0, y, DT_W, 1, T->border);
   y += 10;
   y += wrap(18, y, DT_W - 36, &dt_font_body, T->para,
-#ifdef DT_V2
+#if defined(DT_FV2)
+            "Free and open source (GPL). This port is its own firmware for the NanoVNA-F V2; DipStick was built on NanoVNA-D by DiSlord, from the original NanoVNA by edy555.", 18) + 8;
+#elif defined(DT_V2)
             "Free and open source (GPL). This port runs on the NanoVNA V2 firmware (nanovna-v2); DipStick was built on NanoVNA-D by DiSlord, from the original NanoVNA by edy555.", 18) + 8;
 #else
             "Free and open source (GPL). Built on NanoVNA-D by DiSlord, from the original NanoVNA by edy555.", 18) + 8;

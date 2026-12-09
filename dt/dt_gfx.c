@@ -68,18 +68,32 @@ const char *dt_strdup(const char *s) {
   return d;
 }
 
-void dt_rect(int x, int y, int w, int h, dt_color_t c) {
+// Everything below is stored in real pixels. At one to one DT_PX() changes nothing.
+#define DT_THICK(t) (((t) * DT_SCALE2 + 1) >> 1)   // line thickness: 1 -> 2 and 2 -> 3 at one and a half
+#define DT_HAIR     ((DT_SCALE2 + 1) >> 1)         // thinnest line that still looks even
+
+static void rect_px(int x, int y, int w, int h, dt_color_t c) {
   if (w <= 0 || h <= 0) return;
   dt_prim_t *p = add(P_RECT, c);
   if (!p) return;
   p->x = x; p->y = y; p->w = w; p->h = h;
 }
 
+void dt_rect(int x, int y, int w, int h, dt_color_t c) {
+  if (w <= 0 || h <= 0) return;
+  // Edges, not sizes, are scaled: boxes that touch on the layout grid still touch on the screen
+  int x0 = DT_PX(x), y0 = DT_PX(y), dw = DT_PX(x + w) - x0, dh = DT_PX(y + h) - y0;
+  if (dw < DT_HAIR) dw = DT_HAIR;
+  if (dh < DT_HAIR) dh = DT_HAIR;
+  rect_px(x0, y0, dw, dh, c);
+}
+
 void dt_frame(int x, int y, int w, int h, int t, dt_color_t c) {
-  dt_rect(x, y, w, t, c);
-  dt_rect(x, y + h - t, w, t, c);
-  dt_rect(x, y + t, t, h - 2 * t, c);
-  dt_rect(x + w - t, y + t, t, h - 2 * t, c);
+  int x0 = DT_PX(x), y0 = DT_PX(y), x1 = DT_PX(x + w), y1 = DT_PX(y + h), d = DT_THICK(t);
+  rect_px(x0, y0, x1 - x0, d, c);
+  rect_px(x0, y1 - d, x1 - x0, d, c);
+  rect_px(x0, y0 + d, d, y1 - y0 - 2 * d, c);
+  rect_px(x1 - d, y0 + d, d, y1 - y0 - 2 * d, c);
 }
 
 void dt_hline(int x, int y, int w, int t, dt_color_t c) { dt_rect(x, y, w, t, c); }
@@ -88,13 +102,15 @@ void dt_vline(int x, int y, int h, int t, dt_color_t c) { dt_rect(x, y, t, h, c)
 void dt_hdash(int x, int y, int w, int t, int on, int off, dt_color_t c) {
   dt_prim_t *p = add(P_HDASH, c);
   if (!p) return;
-  p->x = x; p->y = y; p->w = w; p->h = t; p->a = on; p->b = off;
+  p->x = DT_PX(x); p->y = DT_PX(y); p->w = DT_PX(x + w) - p->x; p->h = DT_THICK(t);
+  p->a = DT_PX(on) ? DT_PX(on) : 1; p->b = DT_PX(off) ? DT_PX(off) : 1;
 }
 
 void dt_vdash(int x, int y, int h, int t, int on, int off, dt_color_t c) {
   dt_prim_t *p = add(P_VDASH, c);
   if (!p) return;
-  p->x = x; p->y = y; p->w = t; p->h = h; p->a = on; p->b = off;
+  p->x = DT_PX(x); p->y = DT_PX(y); p->w = DT_THICK(t); p->h = DT_PX(y + h) - p->y;
+  p->a = DT_PX(on) ? DT_PX(on) : 1; p->b = DT_PX(off) ? DT_PX(off) : 1;
 }
 
 static dt_prim_t *add_points(uint8_t type, const int16_t *xy, int n, dt_color_t c) {
@@ -103,7 +119,7 @@ static dt_prim_t *add_points(uint8_t type, const int16_t *xy, int n, dt_color_t 
   if (!p) return NULL;
   int minx = 32767, miny = 32767, maxx = -32768, maxy = -32768;
   for (int i = 0; i < n; i++) {
-    int x = xy[2 * i], y = xy[2 * i + 1];
+    int x = DT_PX(xy[2 * i]), y = DT_PX(xy[2 * i + 1]);
     points[n_points + 2 * i] = x; points[n_points + 2 * i + 1] = y;
     if (x < minx) minx = x;
     if (x > maxx) maxx = x;
@@ -122,13 +138,14 @@ void dt_bits(int x, int y, const uint8_t *bits, int n, int stride, int scale, dt
   if (n <= 0 || scale <= 0) return;
   dt_prim_t *p = add(P_BITS, c);
   if (!p) return;
-  p->x = x; p->y = y; p->w = p->h = n * scale; p->a = scale;
+  p->x = DT_PX(x); p->y = DT_PX(y); p->w = p->h = DT_PX(n * scale); p->a = scale;   // a stays in layout pixels
   p->u.m.b = bits; p->u.m.n = n; p->u.m.stride = stride;
 }
 
 void dt_polyline(const int16_t *xy, int n, int thick, dt_color_t c) {
   dt_prim_t *p = add_points(P_LINE, xy, n, c);
   if (!p) return;
+  thick = DT_THICK(thick);
   p->a = thick;
   p->x -= thick; p->y -= thick; p->w += 2 * thick; p->h += 2 * thick;
 }
@@ -139,7 +156,7 @@ static const dt_glyph_t *glyph(const dt_font_t *f, uint8_t ch) {
   return &f->g[ch - f->first];
 }
 
-int dt_text_width(const dt_font_t *f, const char *s) {
+static int text_width_px(const dt_font_t *f, const char *s) {
   int w = 0;
   for (; *s; s++) {
     const dt_glyph_t *g = glyph(f, (uint8_t)*s);
@@ -148,14 +165,21 @@ int dt_text_width(const dt_font_t *f, const char *s) {
   return w;
 }
 
+// In layout pixels, rounded up, so anything laid out beside the text clears it
+int dt_text_width(const dt_font_t *f, const char *s) {
+  return (text_width_px(f, s) * 2 + DT_SCALE2 - 1) / DT_SCALE2;
+}
+
 void dt_text(int x, int y, const dt_font_t *f, dt_color_t c, int align, const char *s) {
   if (!s || !*s) return;
-  int w = dt_text_width(f, s);
+  int w = text_width_px(f, s);
+  x = DT_PX(x);
   if (align == DT_CENTER) x -= w / 2;
   else if (align == DT_RIGHT) x -= w;
   dt_prim_t *p = add(P_TEXT, c);
   if (!p) return;
-  p->x = x; p->y = y; p->w = w; p->h = f->height;
+  // A font's height is in layout pixels; scaled glyphs can round a pixel or two past it
+  p->x = x; p->y = DT_PX(y); p->w = w; p->h = DT_SCALE2 == 2 ? f->height : DT_PX(f->height) + 2;
   p->u.t.f = f; p->u.t.s = s;
 }
 
@@ -168,31 +192,31 @@ static int band_y, band_h;
 #define SWAP16(v) ((uint16_t)(((v) >> 8) | ((v) << 8)))
 
 static inline void put(int x, int y, dt_color_t c) {
-  if ((unsigned)x >= DT_W) return;
+  if ((unsigned)x >= DT_DW) return;
   y -= band_y;
   if ((unsigned)y >= (unsigned)band_h) return;
-  band[y * DT_W + x] = SWAP16(c);
+  band[y * DT_DW + x] = SWAP16(c);
 }
 
 static void fill(int x, int y, int w, int h, dt_color_t c) {
   int x1 = x + w, y1 = y + h;
   if (x < 0) x = 0;
-  if (x1 > DT_W) x1 = DT_W;
+  if (x1 > DT_DW) x1 = DT_DW;
   if (y < band_y) y = band_y;
   if (y1 > band_y + band_h) y1 = band_y + band_h;
   uint16_t v = SWAP16(c);
   for (; y < y1; y++) {
-    uint16_t *row = &band[(y - band_y) * DT_W];
+    uint16_t *row = &band[(y - band_y) * DT_DW];
     for (int i = x; i < x1; i++) row[i] = v;
   }
 }
 
 // Blend color c over the band pixel with alpha a (0..15)
 static inline void blend(int x, int y, dt_color_t c, int a) {
-  if (a <= 0 || (unsigned)x >= DT_W) return;
+  if (a <= 0 || (unsigned)x >= DT_DW) return;
   y -= band_y;
   if ((unsigned)y >= (unsigned)band_h) return;
-  uint16_t *d = &band[y * DT_W + x];
+  uint16_t *d = &band[y * DT_DW + x];
   if (a >= 15) { *d = SWAP16(c); return; }
   uint16_t b = SWAP16(*d);
   int br = b >> 11, bg = (b >> 5) & 63, bb = b & 31;
@@ -306,28 +330,29 @@ static void draw_dash(const dt_prim_t *p) {
 static void draw_bits(const dt_prim_t *p) {
   int s = p->a, n = p->u.m.n;
   for (int r = 0; r < n; r++) {
-    int y = p->y + r * s;
-    if (y >= band_y + band_h || y + s <= band_y) continue;
+    int y = p->y + DT_PX(r * s), sy = DT_PX((r + 1) * s) - DT_PX(r * s);
+    if (y >= band_y + band_h || y + sy <= band_y) continue;
     const uint8_t *row = p->u.m.b + r * p->u.m.stride;
     for (int c = 0; c < n;) {
       if (!(row[c >> 3] & (0x80 >> (c & 7)))) { c++; continue; }
       int e = c;
       while (e < n && (row[e >> 3] & (0x80 >> (e & 7)))) e++;
-      fill(p->x + c * s, y, (e - c) * s, s, p->c);
+      fill(p->x + DT_PX(c * s), y, DT_PX(e * s) - DT_PX(c * s), sy, p->c);
       c = e;
     }
   }
 }
 
 void dt_gfx_render(int y0, int y1, uint16_t *buf, int buf_pixels, dt_flush_t flush) {
-  int bh = buf_pixels / DT_W;
+  int bh = buf_pixels / DT_DW;
   if (bh < 1 || !prims) return;
   if (y0 < 0) y0 = 0;
   if (y1 > DT_H) y1 = DT_H;
+  y0 = DT_PX(y0); y1 = DT_PX(y1);
   band = buf;
   for (band_y = y0; band_y < y1; band_y += bh) {
     band_h = (band_y + bh <= y1) ? bh : y1 - band_y;
-    fill(0, band_y, DT_W, band_h, bg_color);
+    fill(0, band_y, DT_DW, band_h, bg_color);
     for (int i = 0; i < n_prims; i++) {
       const dt_prim_t *p = &prims[i];
       if (p->y >= band_y + band_h || p->y + p->h <= band_y) continue;   // not in this band
