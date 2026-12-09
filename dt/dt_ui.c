@@ -551,7 +551,13 @@ static void dt_build_model(void) {
     M.screen = DT_SCR_LIST; M.title = "SETTINGS";
     M.items[S_THEME].label = "Theme";               M.items[S_THEME].value = dt_themes[M.theme].name;
     M.items[S_BRIGHT].label = "Brightness";         M.items[S_BRIGHT].value = bright;
+#ifdef DT_V2
+    // The SAA-2N's panel sits the other way round from the H4's: its upright
+    // view is DipStick's alternative rotation, which is the V2 default (globals.cpp)
+    M.items[S_SCREEN].label = "Screen";             M.items[S_SCREEN].value = (DT_CFG_FLAGS & DT_FLAG_ROT_ALT) ? "Normal" : "Flipped";
+#else
     M.items[S_SCREEN].label = "Screen";             M.items[S_SCREEN].value = (DT_CFG_FLAGS & DT_FLAG_ROT_ALT) ? "Flipped" : "Ports on top";
+#endif
     M.items[S_JOG].label = "Jog direction";         M.items[S_JOG].value = (DT_CFG_FLAGS & DT_FLAG_JOG_REV) ? "Reversed" : "Normal";
     M.items[S_TOUCH].label = "Touch calibration";   M.items[S_TOUCH].value = "landscape";
     M.items[S_BACKUP].label = "Back up to SD";       M.items[S_BACKUP].value = U.sel == S_BACKUP && U.sd_msg ? U.sd_msg : "calibrations";
@@ -570,7 +576,11 @@ static void dt_build_model(void) {
            : U.sel == S_GEN ? "Must match the H4's oscillator chip (most new ones are MS5351). Wrong = bad readings above 300 MHz."
            : U.sel == S_DFU ? "Press twice: the screen goes dark, ready for a new firmware over USB. Switch off and on to cancel."
            : U.sel == S_REF ? "75 " OHM " for TV coax and 75 " OHM " antennas. Calibrate with the usual 50 " OHM " LOAD."
+#ifdef DT_V2
+           : "CHANGE steps through each setting. Screen: change it if the picture is upside down.";
+#else
            : "CHANGE steps through each setting. Screen: pick Flipped if the picture is upside down with the ports on top.";
+#endif
     dt_set_keys("UP", "DOWN", "BACK", "CHANGE");
     break;
   }
