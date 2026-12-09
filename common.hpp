@@ -1,4 +1,7 @@
 #pragma once
+#ifdef DT_V2
+#include "dt/dt_shared.h"
+#endif
 #include <stdint.h>
 #include <complex>
 #include <array>
@@ -244,6 +247,9 @@ typedef struct {
   int8_t default_loadcal;
   uint32_t harmonic_freq_threshold; // unused
   int8_t ui_options;
+#ifdef DT_V2
+  dt_config_t dt;            // DipStick's settings (dt/dt_shared.h)
+#endif
   uint32_t checksum;
 } config_t;
 

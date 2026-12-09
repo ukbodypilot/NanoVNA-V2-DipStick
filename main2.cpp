@@ -123,6 +123,13 @@ static volatile int collectMeasurementType = -1;
 static int collectMeasurementOffset = -1;
 static int collectMeasurementState = 0;
 static small_function<void()> collectMeasurementCB;
+#ifdef DT_V2
+// DipStick: blocking calibration and sweeps, and its own input path (dt/dt_host.cpp)
+static volatile bool dt_collect_done;
+static bool dt_saw_sweep_start;
+void dt_host_push_event(UIHW::UIEvent e);
+void dt_host_init(void);
+#endif
 
 static void adc_process();
 static int measurementGetDefaultGain(freqHz_t freqHz);
@@ -548,15 +555,22 @@ static void lcd_and_ui_setup() {
 	// redraw all zones next time we draw
 	redraw_request |= 0xff;
 
+#ifndef DT_V2
 	// don't block events
 	uiEnableProcessing();
+#endif
 
 	// when the UI hardware emits an event, forward it to the UI code
 	UIHW::emitEvent = [](UIHW::UIEvent evt) {
+#ifdef DT_V2
+		// DipStick takes all input (dt/dt_host.cpp); the stock UI is not built
+		dt_host_push_event(evt);
+#else
 		// process the event on main thread; we are currently in interrupt context.
 		UIActions::enqueueEvent([evt]() {
 			ui_process(evt);
 		});
+#endif
 	};
 }
 
@@ -1439,6 +1453,9 @@ static bool processDataPoint() {
 	while(rdRPos != rdWPos) {
 		usbDataPoint& usbDP = usbTxQueue[rdRPos];
 		int freqIndex = usbDP.freqIndex;
+#ifdef DT_V2
+		if(freqIndex == 0) dt_saw_sweep_start = true;
+#endif
 		
 		/*VNAObservation& value = usbDP.value;
 		auto refl = value[0]/value[1];
@@ -1512,6 +1529,41 @@ static bool processDataPoint() {
 	}
 	return false;
 }
+
+#ifdef DT_V2
+static void dt_run_one_event() {
+	if(eventQueue.readable()) {
+		auto callback = eventQueue.read();
+		eventQueue.dequeue();
+		if(!callback)
+			abort();
+		callback();
+	}
+}
+// Measure one calibration part, returning when it is stored (or after 30 s)
+void dt_host_collect_blocking(int type) {
+	dt_collect_done = false;
+	UIActions::cal_collect(type);
+	uint32_t t0 = systemTimeCounter;
+	while(!dt_collect_done && (systemTimeCounter - t0) < 30000000) {
+		cmdInputFIFO.drain();
+		processDataPoint();
+		dt_run_one_event();
+	}
+}
+// Wait for one whole sweep that started after the call (at most 10 s)
+void dt_host_sweep_blocking() {
+	usbTxQueueRPos = usbTxQueueWPos;
+	dt_saw_sweep_start = false;
+	uint32_t t0 = systemTimeCounter;
+	while((systemTimeCounter - t0) < 10000000) {
+		cmdInputFIFO.drain();
+		if(processDataPoint() && dt_saw_sweep_start)
+			break;
+		dt_run_one_event();
+	}
+}
+#endif
 
 // plot a single line and show which cells are redrawn
 void debug_plot_markmap() {
@@ -1672,7 +1724,9 @@ int main(void) {
 	// show dmesg and wait for user input if there is an important error
 	if(shouldShowDmesg) {
 		printk1("Touch anywhere to continue...\n");
+#ifndef DT_V2
 		show_dmesg();
+#endif
 	}
 
 	printk("xtal freq %d.%03d MHz\n", (xtalFreqHz/1000000), ((xtalFreqHz/1000) % 1000));
@@ -1715,7 +1769,9 @@ int main(void) {
 		printk1("ERROR: si5351 init failed\n");
 		printk1("Touch anywhere to continue...\n");
 		current_props._frequency0 = 200000000;
+#ifndef DT_V2
 		show_dmesg();
+#endif
 	}
     UIActions::rebuild_bbgain();
 #ifdef HAS_SELF_TEST
@@ -1727,7 +1783,12 @@ int main(void) {
 	usbTxQueueRPos = usbTxQueueWPos;
 	setVNASweepToUI();
 
+#ifdef DT_V2
+	dt_host_init();
+	dt_ui_start();
+#else
 	redraw_frame();
+#endif
 
 	bool testSG = false;
 
@@ -1754,7 +1815,9 @@ int main(void) {
 
 			// display "usb mode" screen
 			if(!lastUSBDataMode) {
+#ifndef DT_V2
 				ui_mode_usb();
+#endif
 				setVNASweepToUSB();
 			}
 			lastUSBDataMode = usbDataMode;
@@ -1765,9 +1828,11 @@ int main(void) {
 		} else {
 			if(lastUSBDataMode) {
 				// exiting usb data mode
+#ifndef DT_V2
 				ui_mode_normal();
 				redraw_frame();
 				request_to_redraw_grid();
+#endif
 				setVNASweepToUI();
 			}
 		}
@@ -1778,6 +1843,15 @@ int main(void) {
 		// and normal UI mode; therefore the execution should not reach here
 		// when we are in USB mode.
 		myassert(!usbDataMode);
+
+#ifdef DT_V2
+		// DipStick: analyse and redraw after each sweep, then its input, then events
+		if(processDataPoint())
+			dt_ui_draw(0x01);         // REDRAW_PLOT
+		dt_host_input();
+		dt_run_one_event();
+		continue;
+#endif
 
 		if(sweep_enabled) {
 			if(processDataPoint()) {
@@ -1902,7 +1976,11 @@ namespace UIActions {
 			vnaMeasurement.nPeriodsMultiplier = current_props._avg;
 		#endif
 			current_props._cal_status |= (1 << type);
+		#ifdef DT_V2
+			dt_collect_done = true;
+		#else
 			ui_cal_collected();
+		#endif
 		};
 		uint32_t avgMult = 2;
 	#if BOARD_REVISION >= 4

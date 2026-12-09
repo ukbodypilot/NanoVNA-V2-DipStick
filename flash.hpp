@@ -50,8 +50,16 @@ int flash_config_recall(void);
 
 void flash_clear_user(void);
 
-// The linker script's rom region must end exactly where the save areas begin.
+// DipStick keeps its saved results in one page just below the config page
+#ifdef DT_V2
+constexpr uint32_t DT_RESULTS_BEGIN = USERFLASH_BEGIN - 2048;
+constexpr uint32_t APP_REGION_END = DT_RESULTS_BEGIN;
+#else
+constexpr uint32_t APP_REGION_END = USERFLASH_BEGIN;
+#endif
+
+// The linker script's rom region must end exactly where the flash data begins.
 // Builds with a custom layout pass -DAPP_FLASH_END=<address> to check it.
 #ifdef APP_FLASH_END
-static_assert(USERFLASH_BEGIN == APP_FLASH_END, "save areas overlap or leave a gap after the app region");
+static_assert(APP_REGION_END == APP_FLASH_END, "flash data overlaps or leaves a gap after the app region");
 #endif

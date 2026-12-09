@@ -32,7 +32,9 @@ config_t config = {
 
 properties_t current_props;
 
+#ifndef DT_V2
 complexf measuredFreqDomain[2][SWEEP_POINTS_MAX] alignas(8);
+#endif
 complexf measured[2][SWEEP_POINTS_MAX] alignas(8);
 
 volatile EcalStates ecalState = ECAL_STATE_MEASURING;

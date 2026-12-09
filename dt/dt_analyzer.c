@@ -479,6 +479,11 @@ static float dt_med7(float *v, int n) {
   return v[n / 2];
 }
 
+#ifdef DT_V2
+// The V2 stores raw OPEN/SHORT/LOAD readings, not error terms, and has no
+// 300 MHz generator mode change: nothing to repair.
+int dt_cal_repair(void) { return 0; }
+#else
 int dt_cal_repair(void) {
   static uint8_t bad[SWEEP_POINTS_MAX];
   int n = cal_sweep_points, fixed = 0;
@@ -511,6 +516,7 @@ int dt_cal_repair(void) {
   if (fixed) DT_LOG("cal repair: %d points", fixed);
   return fixed;
 }
+#endif // !DT_V2
 
 // Returns saved slot that was loaded, or -1 if none matched
 int dt_select_band(int b) {

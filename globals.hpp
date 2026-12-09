@@ -31,7 +31,12 @@ extern int8_t previous_marker;
 extern config_t config;
 
 // measured frequency domain data
+#ifdef DT_V2
+// DipStick never uses time domain, so the frequency-domain copy is the sweep itself
+#define measuredFreqDomain measured
+#else
 extern complexf measuredFreqDomain[2][SWEEP_POINTS_MAX];
+#endif
 
 // measured data, possibly transformed
 extern complexf measured[2][SWEEP_POINTS_MAX];

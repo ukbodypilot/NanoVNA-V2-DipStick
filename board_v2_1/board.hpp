@@ -26,7 +26,11 @@
 //#define BOARD_DISABLE_ECAL
 
 #ifndef BOARD_DISABLE_ECAL
+#ifdef DT_V2
+#define USB_POINTS_MAX 512      // DipStick build: RAM for its screen renderer (ecal table is 8 B/point)
+#else
 #define USB_POINTS_MAX 1024
+#endif
 #else
 #define USB_POINTS_MAX 65535
 #endif

@@ -72,6 +72,7 @@ void ili9341_init(void);
 void ili9341_test(int mode);
 void ili9341_bulk(int x, int y, int w, int h);
 void ili9341_set_flip(bool flipX, bool flipY);
+void ili9341_set_madctl(uint8_t madctl);   // raw MEMORY ACCESS CONTROL (DipStick's portrait)
 void ili9341_clear_screen(void);
 void ili9341_set_foreground(uint16_t fg);
 void ili9341_set_background(uint16_t bg);

@@ -420,6 +420,12 @@ ili9341_set_flip(bool flipX, bool flipY) {
 	send_command(ILI9341_MEMORY_ACCESS_CONTROL, 1, &memAcc);
 }
 
+void
+ili9341_set_madctl(uint8_t madctl) {
+	ili9341_spi_wait_bulk();
+	send_command(ILI9341_MEMORY_ACCESS_CONTROL, 1, &madctl);
+}
+
 //********************************************************************
 void
 ili9341_clear_screen(void)
