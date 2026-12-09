@@ -572,7 +572,9 @@ static void build_tune(const dt_model_t *m) {
 
 static const char *const cal_part[3] = {"OPEN", "SHORT", "LOAD"};
 
-#ifdef DT_FV2
+#if defined(DT_HOST_PORT_ARROW)
+#include "dt_port_arrow.h"   // the host's own picture of its ports: port_arrow() and DT_PORT1_HINT
+#elif defined(DT_FV2)
 static void port_arrow(void) {
   // NanoVNA-F V2: say which port, without pointing (the unit can be held more than one way)
   dt_text(DT_W / 2, 26, &dt_font_big, T->accent_text, DT_CENTER, "PORT 1");

@@ -95,3 +95,13 @@ warm-reset paths that don't depend on DipStick: jog in or right held at
 power-on (checked in the first instructions of `main()`, before any hardware
 setup), and USB register 0xEF = 0x5E. `tools/emu/emu_boot.py` checks both in
 the emulator before a release.
+
+## The port picture in the calibration wizard
+
+DipStick's wizard draws the H4's ports on the short top edge. The SAA-2N has
+both SMA ports on the right-hand long side (PORT 1 lower, PORT 2 upper), so the
+port supplies its own picture in `dt/dt_port_arrow.h`. DipStick's
+`dt_screens.c` includes it in place of its own `port_arrow()` when the build
+defines `DT_HOST_PORT_ARROW` (set in the Makefile). That hook is the only line
+of DipStick's files that differs from upstream until it is merged there: when
+syncing, keep the `#if defined(DT_HOST_PORT_ARROW)` lines above `port_arrow()`.
