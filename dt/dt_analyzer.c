@@ -196,6 +196,8 @@ freq_t dt_band_center(int b) {
   return lo + (hi - lo) / 2;
 }
 
+void dt_mode_apply(void);   // below (nanovna.h declares it; the simulators stub that header)
+
 void dt_itu_apply(int region) {
   if (region < DT_ITU_R1 || region > DT_ITU_R3) region = DT_ITU_R2;
   dt_itu = (int8_t)region;

@@ -244,10 +244,15 @@ uint8_t dt_host_next_op(void) {
 uint16_t btn_check(void) { uint16_t s = btn_status; btn_status = 0; return s; }
 uint16_t btn_wait_release(void) { return btn_release; }
 int get_buttons(void) { return 0; }
+// The H4's meaning: PRESSED / RELEASED once on the change, then DOWN while held and NONE
+// while nothing touches. DT-1.13's dt_touch_wait_up() loops until NONE, so NONE must come.
+static bool touch_last_down;
 int touch_check(void) {
-	if (touch_phase == 1) { touch_phase = 0; return 2; }      // EVT_TOUCH_PRESSED
+	if (touch_phase == 1) { touch_phase = 0; touch_last_down = true; return 2; }   // EVT_TOUCH_PRESSED
 	int x, y;
-	return read_touch(&x, &y) ? 1 : 3;                       // EVT_TOUCH_DOWN : EVT_TOUCH_RELEASED
+	bool down = read_touch(&x, &y);
+	if (!down && touch_last_down) { touch_last_down = false; return 3; }       // EVT_TOUCH_RELEASED
+	return down ? 1 : 0;                                     // EVT_TOUCH_DOWN : EVT_TOUCH_NONE
 }
 void dt_touch_position(int *x, int *y) { *x = touch_x; *y = touch_y; }
 

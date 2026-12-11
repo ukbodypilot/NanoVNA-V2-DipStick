@@ -431,7 +431,8 @@ static void build_check(const dt_model_t *m) {
       dt_text(DT_W - 14, y + 21, &dt_font_small, T->muted, DT_RIGHT, dir < 0 ? "below target" : "above target");
     }
   } else if (ok) {
-    dt_text(18, y + (ah - dt_font_body.height) / 2, &dt_font_body, T->para, DT_LEFT, "No dip: dummy load or lossy feedline?");
+    dt_text(18, y + 5, &dt_font_bodyb, T->para, DT_LEFT, "NO DIP");
+    dt_text(18, y + 22, &dt_font_small, T->muted, DT_LEFT, "Broadband antenna, dummy load or lossy coax.");
   }
   dt_hline(0, y + ah - 1, DT_W, 2, T->border);
   // Graph
@@ -607,7 +608,7 @@ static void cal_header(const dt_model_t *m, int y, const char *right) {
 }
 
 static void build_cal_step(const dt_model_t *m) {
-  char b[64], step[16];
+  char b[80], step[16];   // longest line: "Step 2 needs the SHORT. Check the part on PORT 1 and measure again." (68 with the NUL)
   port_arrow();
   char *p = cat(step, "STEP "); p = dt_fmt_uint(p, m->cal_step + 1); cat(p, " OF 3");
   cal_header(m, 92, dt_strdup(step));
@@ -650,12 +651,13 @@ static void build_cal_step(const dt_model_t *m) {
     dt_rect(35, y + 21, 2, 8, T->bg);
     dt_rect(35, y + 31, 2, 2, T->bg);
     const char *msg = NULL;
-    if (m->cal_warn == 4) {
+    int warn = m->cal_warn;
+    if (warn == 4) {
       dt_text(60, y + 12, &dt_font_big, T->warn, DT_LEFT, "OPEN read like a LOAD");
       msg = "Put the OPEN back on PORT 1 and press REDO OPEN.";
     } else {
       p = cat(b, "That reads like ");
-      p = cat(p, m->cal_warn == 1 ? "an OPEN" : m->cal_warn == 2 ? "a SHORT" : "a LOAD");
+      p = cat(p, warn == 1 ? "an OPEN" : warn == 2 ? "a SHORT" : "a LOAD");
       dt_text(60, y + 12, &dt_font_big, T->warn, DT_LEFT, dt_strdup(b));
       p = cat(b, "Step "); p = dt_fmt_uint(p, m->cal_step + 1); p = cat(p, " needs the ");
       p = cat(p, cal_part[m->cal_step]); cat(p, ". Check the part on PORT 1 and measure again.");
@@ -666,7 +668,7 @@ static void build_cal_step(const dt_model_t *m) {
     dt_rect(27, y + 6, 2, 2, T->muted);
     dt_rect(27, y + 10, 2, 8, T->muted);
     wrap(50, y, DT_W - 68, &dt_font_body, T->muted,
-         "The parts are usually stamped O, S and L. Grab the wrong one and the check will catch it.", 18);
+         "The parts are usually stamped O, S and L. A wrong part is caught at the next step.", 18);
   }
   soft_keys(m);
 }
@@ -738,7 +740,9 @@ static void build_about(const dt_model_t *m) {
   dt_hline(0, y, DT_W, 1, T->border);
   y += 10;
   y += wrap(18, y, DT_W - 36, &dt_font_body, T->para,
-#if defined(DT_FV2)
+#if defined(DT_FV3)
+            "Free and open source (GPL). Untested build of the NanoVNA-F V2 port for the NanoVNA-F V3; DipStick was built on NanoVNA-D by DiSlord, from the original NanoVNA by edy555.", 18) + 8;
+#elif defined(DT_FV2)
             "Free and open source (GPL). This port is its own firmware for the NanoVNA-F V2; DipStick was built on NanoVNA-D by DiSlord, from the original NanoVNA by edy555.", 18) + 8;
 #elif defined(DT_V2)
             "Free and open source (GPL). This port runs on the NanoVNA V2 firmware (nanovna-v2); DipStick was built on NanoVNA-D by DiSlord, from the original NanoVNA by edy555.", 18) + 8;
@@ -1143,20 +1147,31 @@ static void build_cable(const dt_model_t *m) {
 //------------------------------------------------------------------------------
 // Help: paragraphs of m->note, split at '\n'
 //------------------------------------------------------------------------------
+uint8_t dt_help_clipped;     // the last help page lost text: a paragraph too long for the buffer, or more than a page
+
 static void build_help(const dt_model_t *m) {
   int y = DT_STATUS_H + 14;
   const char *s = m->note ? m->note : "";
   static char para[200];                            // static: the UI thread stack is small
+  dt_help_clipped = 0;
   while (*s && y < DT_KEYS_Y - 20) {
     int n = 0;
     while (s[n] && s[n] != '\n' && n < (int)sizeof para - 1) n++;
+    if (s[n] && s[n] != '\n') {                       // longer than the buffer: stop at a space, never inside a word
+      dt_help_clipped = 1;
+      int k = n;
+      while (k > 0 && s[k] != ' ') k--;
+      if (k > 0) n = k;
+    }
     memcpy(para, s, n); para[n] = 0;
     bool head = para[0] == '#';                       // "#TITLE" lines are headings
     if (head) dt_text(18, y, &dt_font_bodyb, T->accent_text, DT_LEFT, dt_strdup(para + 1)), y += 22;
     else y += wrap(18, y, DT_W - 36, &dt_font_body, T->para, dt_strdup(para), 18) + 10;
     s += n;
+    while (*s == ' ') s++;
     if (*s == '\n') s++;
   }
+  if (*s || y > DT_KEYS_Y) dt_help_clipped = 1;      // text left over, or the last paragraph ran under the keys
   soft_keys(m);
 }
 
