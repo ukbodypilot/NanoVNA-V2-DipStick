@@ -23,6 +23,11 @@ copies of DipStick's; no port changes were needed.
   `main.c`, which the port does not use. The port cannot hit that hang: the V2
   firmware has no threads, and a USB command (screenshot included) runs only
   between screen updates.
+- Tested on the unit (flashed over V2-0.4, calibration and settings kept):
+  the new main menu and help line, Advanced opening each chart and Coax
+  Test, holding the push back to Advanced and then the main menu,
+  calibration with a correct kit (no warning), and a LOAD at the OPEN step
+  (caught).
 
 ## V2-0.4
 

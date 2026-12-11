@@ -28,8 +28,9 @@ What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 | ![Cable Check](doc/img/cable-check.png) | ![Coax Test](doc/img/coax-test.png) | ![Settings](doc/img/settings.png) | ![About](doc/img/about.png) |
 
 The screenshots above come from this firmware running in the emulator
-(`tools/emu/emu_dt.py`). The same main menu, captured from a real SAA-2N over
-USB, is [here](doc/img/real-unit-main-menu.png). The measurement screens
+(`tools/emu/emu_dt.py`). A main menu captured from a real SAA-2N over USB
+is [here](doc/img/real-unit-main-menu.png) (from V2-0.4, before the Advanced
+menu). The measurement screens
 (Antenna Check, charts, Tune Mode) look exactly as they do in
 [DipStick's own screenshots](https://github.com/HamRadioDude/NanoVNA-DipStick#readme).
 
