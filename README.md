@@ -16,8 +16,7 @@ support. Everything this port builds on is listed under [Credits](#credits).
 > [here](../../issues) instead. If DipStick is useful to you, thank its author
 > through the links on its About screen.
 
-**Current version: V2-0.5**, based on DipStick **DT-1.14**. **V2-0.6** is a test
-build with a new touch calibration: try it if touch is off on your unit.
+**Current version: V2-0.6**, based on DipStick **DT-1.14**.
 What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
 | Main menu | Bands | Calibrate | Calibration wizard |

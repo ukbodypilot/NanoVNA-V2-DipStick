@@ -4,7 +4,7 @@ Versions are `V2-x.y`, each based on a DipStick release (DT-x.yz). DipStick's
 own changes are in
 [its changelog](https://github.com/HamRadioDude/NanoVNA-DipStick/blob/main/CHANGELOG-DT.md).
 
-## V2-0.6 (test build)
+## V2-0.6
 
 A new touch calibration, after reports that touch stayed off on some SAA-2N
 units even after calibrating (issue #3). DipStick itself is unchanged, DT-1.14.
@@ -24,8 +24,8 @@ units even after calibrating (issue #3). DipStick itself is unchanged, DT-1.14.
 - Documentation: the order for a first start (Screen, Jog direction, Touch,
   Calibrate), and the 3" SAA-2 and NanoVNA-F V2 listed as not supported.
 - Tested in the emulator with normal, mirrored and swapped touch panels
-  (`tools/emu/emu_touchcal.py`). **Not yet tested on a real unit**, so V2-0.5
-  stays the current release.
+  (`tools/emu/emu_touchcal.py`), and on the unit: flashed over V2-0.5 with
+  calibration and settings kept, and the new touch calibration works.
 
 ## V2-0.5
 
