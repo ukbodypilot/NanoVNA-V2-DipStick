@@ -208,6 +208,7 @@ static int touch_x, touch_y;
 static bool read_touch(int *x, int *y) {                     // calibrated landscape pixels (V2 ui.cpp)
 	uint16_t rx, ry;
 	if (!UIHW::touchPosition(rx, ry)) return false;
+	if (config.ui_options & UI_OPTIONS_TOUCH_SWAP) { uint16_t t = rx; rx = ry; ry = t; }
 	if (!config.touch_cal[2] || !config.touch_cal[3]) return false;      // not calibrated: no divide by zero
 	int px = (int(rx) - config.touch_cal[0]) * 16 / config.touch_cal[2];
 	int py = (int(ry) - config.touch_cal[1]) * 16 / config.touch_cal[3];
@@ -256,45 +257,85 @@ int touch_check(void) {
 }
 void dt_touch_position(int *x, int *y) { *x = touch_x; *y = touch_y; }
 
-// Touch calibration (the V2's two-corner routine, on DipStick's input path).
-// DipStick has already turned the screen to landscape.
-static bool wait_touch_raw(uint16_t *x, uint16_t *y) {
-	bool got = false;
-	for (;;) {                                              // a press, read while held
+// Touch calibration: three crosses, on DipStick's input path. DipStick has
+// already turned the screen to landscape. The V2's own routine uses two corners:
+// hard to reach at the bezel, and they can't tell a panel whose X and Y are
+// swapped. The crosses are TOUCH_INSET in from the corners, and the third one
+// shows a swap.
+constexpr int TOUCH_INSET = 40;
+struct touch_pt { int x, y; };
+
+static bool touch_lifted(uint32_t us) {                     // nothing touching for this long (a bounce restarts it)
+	uint16_t x, y;                                          // never the result: a read during the lift is garbage
+	uint32_t t0 = systemTimeCounter;
+	while (systemTimeCounter - t0 < us)
+		if (UIHW::touchPosition(x, y)) return false;
+	return true;
+}
+// One touch: the average of the first reads of a firm press. false: cancelled with the jog.
+static bool wait_touch_raw(touch_pt *p) {
+	constexpr int N = 8;
+	for (;;) {
 		while (evq_r == evq_w) {}
 		UIHW::UIEvent e = evq[evq_r];
 		evq_r = (evq_r + 1) & 15;
-		if (e.isTouchPress()) { got = UIHW::touchPosition(*x, *y); break; }
+		if (e.button == UIHW::UIEventButtons::LeverCenter && e.type == UIHW::UIEventTypes::Click) return false;
+		if (!e.isTouchPress()) continue;
+		int sx = 0, sy = 0, n = 0;
+		uint16_t x, y;
+		while (n < N && UIHW::touchPosition(x, y)) { sx += x; sy += y; n++; }
+		while (!touch_lifted(100000)) {}
+		evq_r = evq_w;
+		if (n < N) continue;                                // too short: wait for another
+		p->x = sx / N; p->y = sy / N;
+		return true;
 	}
-	while (UIHW::touchPosition(*x, *y)) {}                  // until lifted
-	evq_r = evq_w;
-	return got;
 }
-static void corner_screen(int cx, int cy, const char *msg, int tx, int ty) {
+static void cross_screen(int cx, int cy, const char *msg) {
 	ili9341_set_foreground(0xffff);
 	ili9341_set_background(RGB565(0, 0, 0));
 	ili9341_fill(0, 0, LCD_WIDTH, LCD_HEIGHT, 0x0000);
-	int dx = cx ? -32 : 32, dy = cy ? -32 : 32;
-	ili9341_line(cx, cy, cx, cy + dy);
-	ili9341_line(cx, cy, cx + dx, cy);
-	ili9341_drawstring(msg, tx, ty);
+	ili9341_line(cx - 16, cy, cx + 16, cy);
+	ili9341_line(cx, cy - 16, cx, cy + 16);
+	ili9341_drawstring(msg, 130, LCD_HEIGHT / 2 - 10);
+	ili9341_drawstring("Press the jog in to cancel", 130, LCD_HEIGHT / 2 + 10);
 }
+// counts over span pixels -> counts per 16 pixels, rounded
+static int touch_scale(int d, int span) { return (d * 16 + (d < 0 ? -span : span) / 2) / span; }
+static int iabs(int v) { return v < 0 ? -v : v; }
 void ui_touch_cal_exec(void) {
-	uint16_t x1, y1, x2, y2, t;
+	const int L = TOUCH_INSET, R = LCD_WIDTH - TOUCH_INSET, T = TOUCH_INSET, B = LCD_HEIGHT - TOUCH_INSET;
+	touch_pt a, b, c;                                       // upper left, upper right, lower right
+	const char *msg = "Touch the cross, 1 of 3";
 	evq_r = evq_w;
-	do corner_screen(0, 0, "TOUCH UPPER LEFT", 10, 10);
-	while (!wait_touch_raw(&x1, &y1));
-	do corner_screen(LCD_WIDTH - 1, LCD_HEIGHT - 1, "TOUCH LOWER RIGHT", LCD_WIDTH - 17 * 6 - 10, LCD_HEIGHT - 20);
-	while (!wait_touch_raw(&x2, &y2));
-	if (config.ui_options & UI_OPTIONS_FLIP) {             // the panel is the other way round
-		t = x1; x1 = x2; x2 = t;
-		t = y1; y1 = y2; y2 = t;
+	for (;;) {
+		cross_screen(L, T, msg);
+		if (!wait_touch_raw(&a)) return;
+		cross_screen(R, T, "Touch the cross, 2 of 3");
+		if (!wait_touch_raw(&b)) return;
+		cross_screen(R, B, "Touch the cross, 3 of 3");
+		if (!wait_touch_raw(&c)) return;
+		bool swap = iabs(b.y - a.y) > iabs(b.x - a.x);      // along the top edge only X may change
+		if (swap) for (touch_pt *p : { &a, &b, &c }) { int t = p->x; p->x = p->y; p->y = t; }
+		int x1 = a.x, x2 = (b.x + c.x) / 2, y1 = (a.y + b.y) / 2, y2 = c.y;
+		int w = x2 - x1, h = y2 - y1;
+		// expect about 1500 and 1350 counts: refuse crosses that were missed
+		if (iabs(w) < 600 || iabs(h) < 600 || iabs(b.x - c.x) > iabs(w) / 5 || iabs(a.y - b.y) > iabs(h) / 5) {
+			msg = "Not clear, again: 1 of 3";
+			continue;
+		}
+		if (config.ui_options & UI_OPTIONS_FLIP) { w = -w; h = -h; }     // stored for the unflipped picture, as the V2 does
+		int sx = touch_scale(w, R - L), sy = touch_scale(h, B - T);
+		// anchored on the middle of the screen, so what rounding is left is halved
+		config.touch_cal[0] = (x1 + x2) / 2 - sx * (LCD_WIDTH / 2) / 16;
+		config.touch_cal[1] = (y1 + y2) / 2 - sy * (LCD_HEIGHT / 2) / 16;
+		config.touch_cal[2] = sx;
+		config.touch_cal[3] = sy;
+		if (swap) config.ui_options |= UI_OPTIONS_TOUCH_SWAP;
+		else      config.ui_options &= ~UI_OPTIONS_TOUCH_SWAP;
+		UIActions::config_save();
+		return;
 	}
-	config.touch_cal[0] = x1;
-	config.touch_cal[1] = y1;
-	config.touch_cal[2] = (x2 - x1) * 16 / LCD_WIDTH;
-	config.touch_cal[3] = (y2 - y1) * 16 / LCD_HEIGHT;
-	UIActions::config_save();
 }
 void dt_ui_mode_normal(void) {}
 // The bootloader never touches the screen and the panel keeps its picture

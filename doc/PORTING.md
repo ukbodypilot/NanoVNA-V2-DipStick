@@ -37,7 +37,7 @@ firmware.
 | `lcd_bulk()` from `spi_buffer` (2048 px) | `ili9341_bulk()` from the V2's two 1024-pixel DMA buffers used as one, waiting for the DMA |
 | `lcd_set_rotation()` | MADCTL written directly (`ili9341_set_madctl`), with the SAA-2N's 180° panel taken into account |
 | jog events from `btn_check()` | the V2 button timer (20 Hz interrupt) queues lever events; each one becomes one pass of DipStick's input handler. The V2 driver repeats a held lever itself |
-| touch | V2 XPT2046 reading with the V2 touch calibration, in landscape pixels as DipStick expects |
+| touch | V2 XPT2046 reading, in landscape pixels as DipStick expects. The touch calibration is the port's own (three crosses, finds swapped X/Y), stored in the V2's format |
 | `config._reserved[]` (theme, flags, band) | a small `dt_config_t` inside the V2 `config_t`, saved with it |
 | saved results page | one 2 KB flash page below the config |
 | DFU mode | warm reset into the V2 bootloader |

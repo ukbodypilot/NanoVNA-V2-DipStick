@@ -16,7 +16,8 @@ support. Everything this port builds on is listed under [Credits](#credits).
 > [here](../../issues) instead. If DipStick is useful to you, thank its author
 > through the links on its About screen.
 
-**Current version: V2-0.5**, based on DipStick **DT-1.14**.
+**Current version: V2-0.5**, based on DipStick **DT-1.14**. **V2-0.6** is a test
+build with a new touch calibration: try it if touch is off on your unit.
 What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
 | Main menu | Bands | Calibrate | Calibration wizard |
@@ -40,7 +41,7 @@ menu). The measurement screens
 |---|---|
 | **Tested on** | Zeenko SAA-2N (shows HW 2_2): GD32F303 MCU, 4" 480 x 320 ST7796 screen, resistive touch, 3-way jog lever |
 | **Should work on** | Other 4" NanoVNA V2_2 boards with the ST7796 screen (if the picture is upside down, change Settings > Screen) |
-| **Not for** | 2.8" V2 units (the screen is too small for DipStick's 320 x 480 layout), NanoVNA V2 Plus4 / Plus4 Pro (different board), NanoVNA-H / H4 (use [DipStick](https://github.com/HamRadioDude/NanoVNA-DipStick) itself) |
+| **Not for** | 2.8" V2 units (the screen is too small for DipStick's 320 x 480 layout), the 3" SAA-2 with SMA connectors (different screen: it stays white; flash its own firmware to go back), NanoVNA-F V2 (DipStick has [its own builds](https://github.com/HamRadioDude/NanoVNA-DipStick/releases) for it), NanoVNA V2 Plus4 / Plus4 Pro (different board), NanoVNA-H / H4 (use [DipStick](https://github.com/HamRadioDude/NanoVNA-DipStick) itself) |
 
 ## What you get
 
@@ -84,12 +85,13 @@ unchanged too. See [doc/PORTING.md](doc/PORTING.md) for exactly what changed.
 Full steps, including how to get back to the factory firmware:
 **[doc/INSTALL.md](doc/INSTALL.md)**. In short:
 
-1. Download `saa2n-dipstick-V2-0.3.bin` from the [Releases](../../releases) page.
+1. Download `saa2n-dipstick-V2-x.y.bin` from the [Releases](../../releases) page.
 2. Put the unit in its bootloader. From Zeenko's firmware: CONFIG > SETTINGS >
    BOOTLOAD > RESET AND ENTER BOOT. From this firmware: Settings > Firmware
    update, pressed twice.
-3. `python3 bootload_firmware.py -s /dev/ttyACM0 -f saa2n-dipstick-V2-0.3.bin`
-4. On first start: Settings > Touch calibration, then Calibrate.
+3. `python3 bootload_firmware.py -s /dev/ttyACM0 -f saa2n-dipstick-V2-x.y.bin`
+4. On first start: Settings > Screen if the picture is upside down, then
+   Settings > Touch calibration, then Calibrate.
 
 Flashing replaces the factory firmware and erases your saved calibrations and
 touch calibration (nothing else is stored on the unit). Like any third-party
@@ -116,7 +118,7 @@ The V2_2's jog is a 3-way lever.
 | Lists | move selection | open | back |
 | Antenna Check | move target frequency | main menu | main menu |
 | Tune Mode | move frequency | next step size | main menu |
-| Charts | move marker | next chart | main menu |
+| Charts | move marker | next chart | Advanced menu |
 
 Hold the lever over to keep moving. Everything also works by touch: the soft
 keys along the bottom, list rows, and a tap on a title with a **?** for help.

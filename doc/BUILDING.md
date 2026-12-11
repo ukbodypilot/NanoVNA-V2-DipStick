@@ -66,8 +66,16 @@ must write the bootloader magic and request a reset.
 emu/bin/python tools/emu/emu_boot.py binary.bin binary.elf center
 ```
 
+**`emu_touchcal.py`** runs the touch calibration against simulated panels
+(normal, mirrored, X/Y swapped, garbage while the finger lifts), then checks
+touches all over the screen:
+
+```
+emu/bin/python tools/emu/emu_touchcal.py binary.bin binary.elf
+```
+
 **`emu_bootloader.py`** runs the V2 bootloader (`bootloader/binary.bin`) with
 the image in flash and checks that it starts the image, or stays in the
 bootloader when the magic is set.
 
-Run all three before flashing a new build.
+Run all four before flashing a new build.

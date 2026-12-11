@@ -50,7 +50,7 @@ reports `fw_major = 255` in the bootloader (1 in DipStick).
 ## 2. Flash
 
 ```
-python3 bootload_firmware.py -s /dev/ttyACM0 -f saa2n-dipstick-V2-0.3.bin
+python3 bootload_firmware.py -s /dev/ttyACM0 -f saa2n-dipstick-V2-x.y.bin      # the file you downloaded
 ```
 
 (`/dev/ttyACM0` on Linux, `/dev/cu.usbmodem…` on macOS.) It prints a row of
@@ -66,11 +66,21 @@ complete image is on the unit.
 
 ## 3. First start
 
-1. **Screen.** It should be upright. If not, Settings > Screen > CHANGE. Use
-   the jog: push it to move, press it in to select.
-2. **Touch.** Settings > Touch calibration, then tap the two corners as asked.
-   (The touch calibration from the factory firmware doesn't carry over.)
-3. **Calibrate.** Main menu > Calibrate, pick a range, attach OPEN, SHORT and
+Use the jog (or the buttons) until touch is calibrated: push to move, press in
+to select, hold in to go back.
+
+1. **Screen.** DipStick is portrait only, with the ports on the left or the
+   right. If the picture is upside down, or you want the ports on the other
+   side, Settings > Screen > CHANGE turns it by 180 degrees.
+2. **Jog direction.** If the selection moves the wrong way, Settings > Jog
+   direction.
+3. **Touch.** Settings > Touch calibration. This screen is drawn in landscape,
+   whatever the Screen setting: turn the unit so the text reads the right way
+   up and touch each cross where it is drawn. From V2-0.6 there are three
+   crosses, a little in from the corners; before that, two marks in the
+   corners. A stylus or fingernail is more exact than a fingertip. (The touch
+   calibration from the factory firmware doesn't carry over.)
+4. **Calibrate.** Main menu > Calibrate, pick a range, attach OPEN, SHORT and
    LOAD to PORT 1 as asked. Check it: with the LOAD on PORT 1, Antenna Check
    should read SWR 1.0.
 

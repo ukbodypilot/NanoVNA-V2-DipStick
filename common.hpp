@@ -169,7 +169,8 @@ enum MarkerSearchModes: uint8_t {
 #define MK_SEARCH_RIGHT    1
 
 enum {
-	UI_OPTIONS_FLIP = 1
+	UI_OPTIONS_FLIP = 1,
+	UI_OPTIONS_TOUCH_SWAP = 2   // DipStick build: the touch panel's X and Y are swapped (found by its touch calibration)
 };
 
 
