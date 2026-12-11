@@ -4,6 +4,26 @@ Versions are `V2-x.y`, each based on a DipStick release (DT-x.yz). DipStick's
 own changes are in
 [its changelog](https://github.com/HamRadioDude/NanoVNA-DipStick/blob/main/CHANGELOG-DT.md).
 
+## V2-0.5
+
+Brings the port up to DipStick DT-1.14. The files in `dt/` are again exact
+copies of DipStick's; no port changes were needed.
+
+- A shorter main menu: Antenna Check, Multi-band Scan, Tune Mode, Cable Check,
+  Saved Results, Calibrate, Settings and a new **Advanced** menu. The SWR,
+  Smith and R + jX charts and Coax Test moved under Advanced. Hold the push
+  in one of them to go back to Advanced, and again for the main menu.
+- The help line under the main menu shows again.
+- Calibration: a correct kit is no longer rejected on a unit with a weak
+  signal near 1 GHz (DipStick issue #72). The SHORT step warns only when the
+  parts are clearly wrong; otherwise the LOAD step catches a LOAD fitted at
+  the OPEN step ("OPEN and LOAD match", REDO OPEN).
+- ITU Region 1 60 m spans the UK allocation, 5.2585 to 5.4065 MHz.
+- DipStick's fix for `capture` hanging the H4 (issue #80) is in its own
+  `main.c`, which the port does not use. The port cannot hit that hang: the V2
+  firmware has no threads, and a USB command (screenshot included) runs only
+  between screen updates.
+
 ## V2-0.4
 
 Brings the port up to DipStick DT-1.13. All of DipStick's files in `dt/` are

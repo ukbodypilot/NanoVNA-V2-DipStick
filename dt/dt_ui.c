@@ -44,7 +44,7 @@ void lcd_set_flip(bool flip);
 #define DT_THEME_IDX     ((DT_CFG_THEME & 0x0F) % DT_THEME_COUNT)
 #define DT_COAX_IDX      ((DT_CFG_THEME >> 4) % DT_COAX_COUNT)
 
-enum { V_MENU, V_CHECK, V_MULTI, V_GROUPS, V_BANDS, V_CAL_SETUP, V_CAL_STEP, V_CAL_DONE, V_SETTINGS, V_ABOUT, V_SAVED, V_TUNE, V_KEYPAD, V_CHART, V_CABLE, V_HELP, V_CABLE_TBL, V_COAXT };
+enum { V_MENU, V_CHECK, V_MULTI, V_GROUPS, V_BANDS, V_CAL_SETUP, V_CAL_STEP, V_CAL_DONE, V_SETTINGS, V_ABOUT, V_SAVED, V_TUNE, V_KEYPAD, V_CHART, V_CABLE, V_HELP, V_CABLE_TBL, V_COAXT, V_ADV };
 
 // Main menu entries
 // Cable Check coax types: velocity factor (typical; foam and solid versions differ)
@@ -73,8 +73,11 @@ static const struct { const char *name; freq_t f; } dt_loss_tbl[] = {
 #define DT_LOSS_TBL ((int)(sizeof dt_loss_tbl / sizeof dt_loss_tbl[0]))
 #define DT_C_MPS      299792458.0f
 
-enum { M_CHECK, M_MULTI, M_TUNE, M_CABLE, M_COAXT, M_SAVED, M_SWR, M_SMITH, M_RX, M_CAL, M_SETTINGS, M_COUNT };
-#define DT_VERSION "DT-1.13"      // shown on the About screen (H4 and V2 builds)
+// The main menu holds what a first-time user needs. Charts and tests that go deeper sit one
+// level down, under Advanced, so new ones never crowd the first screen.
+enum { M_CHECK, M_MULTI, M_TUNE, M_CABLE, M_SAVED, M_CAL, M_SETTINGS, M_ADV, M_COUNT };
+enum { A_SWR, A_SMITH, A_RX, A_COAXT, A_COUNT };
+#define DT_VERSION "DT-1.14"      // shown on the About screen (H4 and V2 builds)
 #define DT_FV2_VERSION "V0.14"    // the NanoVNA-F V2 port's own version (the same number is in NANOVNA_F_V2/Makefile)
 #if defined(DT_FV2)
 #ifdef DT_FV3                     // NanoVNA-F V3: its own version number (the same number is in NANOVNA_F_V2/Makefile)
@@ -89,6 +92,10 @@ enum { M_CHECK, M_MULTI, M_TUNE, M_CABLE, M_COAXT, M_SAVED, M_SWR, M_SMITH, M_RX
 // About line with the screen ID added, filled in by the port at start-up (dt_fv2_set_lcd). The ID
 // is what tells the F V2's different LCD panels apart, so it is the first thing to ask for in a report.
 static char dt_fv2_about[56];
+// callsign.txt from the update drive, for the main menu: read once at start-up (NANOVNA_F_V2/callsign.c).
+// Longer files are ignored, as the stock firmware does.
+#define DT_OWNER_MAX 50
+static char dt_owner[DT_OWNER_MAX + 1];   // "" = none
 static void dt_fv2_set_lcd(const uint8_t id[3]) {
   static const char base[] = DT_FV2_VERSION " \x80 LCD ", hex[] = "0123456789ABCDEF";
   char *q = dt_fv2_about;
@@ -385,22 +392,30 @@ static void dt_saved_text(char *t, const dt_saved_t *r) {
 //------------------------------------------------------------------------------
 // Model building
 //------------------------------------------------------------------------------
-static const char *const dt_menu_notes[M_COUNT] = {
+static const char *const dt_menu_notes[] = {
   "Big SWR at your target, best SWR, 2:1 width and a trim hint for the chosen band.",
   "Best SWR in every band of a group, one sweep each. Good for multiband antennas.",
   "One frequency, live: SWR, impedance and L or C. For adjusting a tuner, a whip or a match.",
   "Length, loss and open or shorted far end of a coax run. Leave the far end open.",
   "Results you saved in Antenna Check. Lay one over a live sweep to see what changed.",
+  "Step-by-step open, short and load calibration on PORT 1.",
+  "Theme, brightness, screen orientation, jog direction, touch calibration and SD backup.",
+  "Charts across the band and Coax Test, for when you want more than the SWR number.",
+};
+_Static_assert(sizeof dt_menu_notes / sizeof dt_menu_notes[0] == M_COUNT, "one note per main menu entry");
+static const char *const dt_adv_notes[] = {
   "SWR across the band with a marker. Jog moves it, tap the chart to jump.",
   "Impedance on the Smith chart, with the 2:1 circle and a marker.",
   "Resistance and reactance across the band, with a marker.",
-  "Step-by-step open, short and load calibration on PORT 1.",
-  "Theme, brightness, screen orientation, jog direction, touch calibration and SD backup.",
+  "A cable's impedance (Z0) from open and shorted readings, and its VF if you know the length.",
 };
+_Static_assert(sizeof dt_adv_notes / sizeof dt_adv_notes[0] == A_COUNT, "one note per Advanced entry");
 
 // Help pages: '#' starts a heading line, '\n' a new paragraph
 static const char *dt_help_text(uint8_t view) {
   switch (view) {
+  case V_ADV:      return "#ADVANCED\nThe screens here show more than the one SWR number: SWR, the Smith chart and R + jX across the band, each with a marker, and Coax Test for a cable's impedance.\n"
+                          "Nothing here is needed to check an antenna. Antenna Check does that. Hold the push, or press BACK, to return to the main menu.";
   case V_MENU:     return
 #ifdef DT_FV2
                           "#GETTING AROUND\nThe left and right keys move (hold one to keep going), the middle key opens. Hold the middle key to go back. Where a screen says jog, it means those keys.\n"
@@ -458,8 +473,8 @@ static void dt_build_model(void) {
     dt_set_keys("BACK", NULL, NULL, NULL);
     break;
   case V_MENU: {
-    static const char *const labels[M_COUNT] = {"Antenna Check", "Multi-band Scan", "Tune Mode", "Cable Check", "Coax Test", "Saved Results", "SWR Chart", "Smith Chart",
-                                                "R + jX Chart", "Calibrate", "Settings"};
+    static const char *const labels[M_COUNT] = {"Antenna Check", "Multi-band Scan", "Tune Mode", "Cable Check", "Saved Results",
+                                                "Calibrate", "Settings", "Advanced"};
     bool any_cal = dt_own_cal();                   // starters alone still say START HERE
     M.screen = DT_SCR_MENU; M.title = "MAIN MENU"; M.numbered = 1;
     M.cal = dt_cal_state();
@@ -468,19 +483,33 @@ static void dt_build_model(void) {
     M.items[M_MULTI].value = dt_groups[U.multi_group].name;
     M.items[M_TUNE].value = "one freq";
     M.items[M_CABLE].value = dt_vf_on() ? "Custom" : dt_coax[DT_COAX_IDX].name;
-    M.items[M_COAXT].value = "Z0, VF";
     { static char cnt[10]; int n = dt_saved_count();
       if (n) { char *p = dt_fmt_uint(cnt, n); strcpy(p, " saved"); M.items[M_SAVED].value = cnt; }
       else M.items[M_SAVED].value = "none"; }
-    M.items[M_SWR].value = M.items[M_SMITH].value = M.items[M_RX].value = dt_band >= 0 ? dt_bands[dt_band].name : NULL;
+    M.items[M_ADV].value = "charts, coax";
     M.items[M_CAL].value = !any_cal ? "START HERE" : dt_cal_state() == 1 ? "OK" : "NEEDED";
     M.items[M_CAL].value_good = any_cal && dt_cal_state() == 1;
     M.items[M_CAL].value_warn = !M.items[M_CAL].value_good;
     M.n_items = M_COUNT;
+#ifdef DT_FV2
+    if (dt_owner[0]) M.owner = dt_owner;
+#endif
     M.note = !any_cal ? (dt_any_cal_slot() >= 0
                           ? "Starter calibrations let you measure now, roughly. Calibrate with your kit for real accuracy: about a minute per range."
                           : "No calibration saved yet. Start with Calibrate: it takes about a minute and you only do it once.")
                       : dt_menu_notes[U.sel < M_COUNT ? U.sel : 0];
+    dt_set_keys("UP", "DOWN", "BACK", "OPEN");
+    break;
+  }
+  case V_ADV: {
+    static const char *const labels[A_COUNT] = {"SWR Chart", "Smith Chart", "R + jX Chart", "Coax Test"};
+    M.screen = DT_SCR_MENU; M.title = "ADVANCED"; M.numbered = 1;
+    M.cal = dt_cal_state();
+    for (int i = 0; i < A_COUNT; i++) M.items[i].label = labels[i];
+    M.items[A_SWR].value = M.items[A_SMITH].value = M.items[A_RX].value = dt_band >= 0 ? dt_bands[dt_band].name : NULL;
+    M.items[A_COAXT].value = "Z0, VF";
+    M.n_items = A_COUNT;
+    M.note = dt_adv_notes[U.sel < A_COUNT ? U.sel : 0];
     dt_set_keys("UP", "DOWN", "BACK", "OPEN");
     break;
   }
@@ -1007,6 +1036,10 @@ static void dt_cal_begin(uint8_t range) {
 //    (0.05 to 0.2 measured on an H4 from 1.5 MHz to 1 GHz; 0.8 or more with a LOAD in either place);
 //  - a real LOAD sits well away from both (0.4 to 0.5 of the distance between them, measured).
 // The OPEN step cannot be judged alone; a wrong part there shows up at the SHORT step.
+// Between a clear pair (0.4 or less) and a clear wrong part (over 0.9) the SHORT step says nothing:
+// a weak 2.8" H near 1 GHz read a correct pair as high as 0.58 (issue #72, measured on Lite, same
+// rule), while another unit reads a LOAD at the OPEN step as low as 0.59. The LOAD step settles it:
+// a LOAD that reads the same as the OPEN step did means one of the two was the wrong part.
 static uint8_t dt_cal_check(uint8_t step) {
   int n = sweep_points, votes_load = 0, votes_open = 0, votes_short = 0, votes_open_load = 0, judged = 0;
   if (step == 0) return 0;
@@ -1016,7 +1049,7 @@ static uint8_t dt_cal_check(uint8_t step) {
     if (step == 1) {
       float sum2 = (o[0] + s[0]) * (o[0] + s[0]) + (o[1] + s[1]) * (o[1] + s[1]);
       float dif2 = (o[0] - s[0]) * (o[0] - s[0]) + (o[1] - s[1]) * (o[1] - s[1]);
-      if (sum2 <= 0.16f * dif2) continue;                              // |o + s| <= 0.4 |o - s|: a proper pair
+      if (sum2 <= 0.81f * dif2) continue;                              // |o + s| <= 0.9 |o - s|: not clearly wrong
       float mo2 = o[0] * o[0] + o[1] * o[1], ms2 = s[0] * s[0] + s[1] * s[1];
       if (s[0] * o[0] + s[1] * o[1] > 0 && mo2 < 4 * ms2 && ms2 < 4 * mo2) votes_open++;   // the same part twice
       else if (ms2 < mo2) votes_load++;                                // this step read far smaller: a load
@@ -1025,12 +1058,19 @@ static uint8_t dt_cal_check(uint8_t step) {
       float span2 = (o[0] - s[0]) * (o[0] - s[0]) + (o[1] - s[1]) * (o[1] - s[1]);
       float dopen = (l[0] - o[0]) * (l[0] - o[0]) + (l[1] - o[1]) * (l[1] - o[1]);
       float dshort = (l[0] - s[0]) * (l[0] - s[0]) + (l[1] - s[1]) * (l[1] - s[1]);
-      if (dopen < dshort) { if (dopen < 0.0625f * span2) votes_open++; }     // within a quarter of the way: that part again
+      if (dopen < dshort) {                                            // within a quarter of the way: that part again
+        if (dopen < 0.0625f * span2) {
+          float sum2 = (o[0] + s[0]) * (o[0] + s[0]) + (o[1] + s[1]) * (o[1] + s[1]);
+          if (sum2 <= 0.16f * span2) votes_open++;                     // OPEN and SHORT were a clear pair: this is the OPEN again
+          else votes_open_load++;                                      // not clear which of the two was wrong
+        }
+      }
       else if (dshort < 0.0625f * span2) votes_short++;
     }
   }
   int half = judged / 2;
   if (!judged) return 0;
+  if (step == 2 && votes_open + votes_open_load > half) return votes_open_load > votes_open ? 4 : 1;
   if (votes_open_load > half) return 4;
   if (votes_load > half) return 3;
   if (votes_open > half) return 1;
@@ -1282,6 +1322,7 @@ static void dt_multi_scan(void) {
 static int dt_list_len(void) {
   switch (U.view) {
     case V_MENU:      return M_COUNT;
+    case V_ADV:       return A_COUNT;
     case V_MULTI:     return U.multi_n;
     case V_GROUPS:    return DT_GROUPS;
     case V_BANDS:     return dt_groups[U.group].count;
@@ -1363,7 +1404,8 @@ static void dt_back(void) {
     case V_SAVED:     dt_go(V_MENU, M_SAVED); break;
     case V_TUNE:      dt_go(V_MENU, M_TUNE); break;
     case V_KEYPAD:    dt_go(V_TUNE, 0); break;
-    case V_CHART:     dt_go(V_MENU, M_SWR + U.chart); break;
+    case V_CHART:     dt_go(V_ADV, A_SWR + U.chart); break;
+    case V_ADV:       dt_go(V_MENU, M_ADV); break;
     case V_CABLE:
       if (U.vf_edit) { U.vf_edit = 0; U.vf_err = 0; U.dirty = true; break; }
       if (U.cab_pick) { dt_coax_close(); break; }
@@ -1372,7 +1414,7 @@ static void dt_back(void) {
     case V_HELP:      dt_go(U.help_from, U.help_sel); break;
     case V_COAXT:
       if (U.cx_step == 1 || U.cx_step == 2) { U.cx_step--; U.cx_err = 0; U.dirty = true; break; }
-      dt_go(V_MENU, M_COAXT); break;
+      dt_go(V_ADV, A_COAXT); break;
   }
 }
 
@@ -1625,12 +1667,15 @@ static void dt_select(void) {
       case M_MULTI:    dt_multi_reset(); dt_go(V_MULTI, 0); dt_multi_scan(); break;
       case M_TUNE:     dt_tune_open(); break;
       case M_CABLE:    dt_go(V_CABLE, 0); break;
-      case M_COAXT:    U.cx_step = 0; U.cx_err = 0; if (!U.cx_lstep) U.cx_lstep = 1; dt_go(V_COAXT, 0); break;
       case M_SAVED:    U.del_armed = 0; { int n = dt_saved_count(); dt_go(V_SAVED, n ? n - 1 : 0); } break;
-      case M_SWR: case M_SMITH: case M_RX: dt_chart_open(U.sel - M_SWR); break;
       case M_CAL:      dt_go(V_CAL_SETUP, 0); break;
       case M_SETTINGS: dt_go(V_SETTINGS, 0); break;
+      case M_ADV:      dt_go(V_ADV, 0); break;
     }
+    break;
+  case V_ADV:
+    if (U.sel == A_COAXT) { U.cx_step = 0; U.cx_err = 0; if (!U.cx_lstep) U.cx_lstep = 1; dt_go(V_COAXT, 0); }
+    else if (U.sel < A_COAXT) dt_chart_open(U.sel - A_SWR);
     break;
   case V_MULTI:
     if (U.sel < U.multi_n) dt_open_band(dt_groups[U.multi_group].first + U.sel);
@@ -1824,7 +1869,7 @@ static void dt_key(int k) {
     if (k == 0) { dt_band_step(-1); U.mk_set = 0; }
     if (k == 1) { U.chart = (U.chart + 1) % DT_CHART_COUNT; U.dirty = true; }
     if (k == 2) { dt_band_step(1); U.mk_set = 0; }
-    if (k == 3) dt_go(V_MENU, M_SWR + U.chart);
+    if (k == 3) dt_go(V_ADV, A_SWR + U.chart);
     break;
   case V_CABLE:
     if (U.cab_busy) break;
@@ -1878,7 +1923,7 @@ static void dt_key(int k) {
         U.dirty = true;
       }
       if (k == 2 && use) dt_cx_use_vf();
-      if ((k == 2 && !use) || k == 3) dt_go(V_MENU, M_COAXT);
+      if ((k == 2 && !use) || k == 3) dt_go(V_ADV, A_COAXT);
     }
     break;
   default:                                         // lists: UP DOWN BACK SELECT
@@ -1915,7 +1960,7 @@ static void dt_touch(int lx, int ly) {
     if (k >= 0) dt_key(k);
     return;
   }
-  int row_h = U.view == V_MENU ? DT_MENU_ROW_H : DT_LIST_ROW_H;
+  int row_h = U.view == V_MENU || U.view == V_ADV ? DT_MENU_ROW_H : DT_LIST_ROW_H;
   if (dt_list_len() && y >= DT_STATUS_H) {
     // A long list is drawn with tighter rows (build_list): use the same height
     // here, or taps further down the list land on the row above

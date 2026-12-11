@@ -128,6 +128,9 @@ typedef struct {
   dt_item_t items[DT_LIST_MAX];
   uint8_t n_items, sel, numbered;
   const char *note;            // description under the list
+#ifdef DT_FV2
+  const char *owner;           // main menu: call sign line above the keys, or NULL (not on the H4: its RAM is nearly full)
+#endif
   // calibration
   uint8_t cal_step;            // 0 open, 1 short, 2 load
   uint8_t cal_done_mask;       // bit per finished step

@@ -52,6 +52,7 @@ const dt_band_t dt_bands[DT_BAND_COUNT] = {
 static const struct { uint8_t band, region; freq_t lo, hi; } dt_edge_ov[] = {
   { 0, DT_ITU_R1,   1810000UL,   2000000UL },  // 160m from 1.81
   { 1, DT_ITU_R1,   3500000UL,   3800000UL },  // 80m to 3.8
+  { 2, DT_ITU_R1,   5258500UL,   5406500UL },  // 60m: the UK's 11 segments, 5.2585-5.4065 (covers WRC-15's 5.3515-5.3665)
   { 3, DT_ITU_R1,   7000000UL,   7200000UL },  // 40m to 7.2
   {10, DT_ITU_R1,  50000000UL,  52000000UL },  // 6m to 52
   {11, DT_ITU_R1, 144000000UL, 146000000UL },  // 2m to 146
