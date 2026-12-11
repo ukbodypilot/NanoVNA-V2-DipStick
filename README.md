@@ -29,8 +29,7 @@ What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
 The screenshots above come from this firmware running in the emulator
 (`tools/emu/emu_dt.py`). A main menu captured from a real SAA-2N over USB
-is [here](doc/img/real-unit-main-menu.png) (from V2-0.4, before the Advanced
-menu). The measurement screens
+is [here](doc/img/real-unit-main-menu.png) (V2-0.6). The measurement screens
 (Antenna Check, charts, Tune Mode) look exactly as they do in
 [DipStick's own screenshots](https://github.com/HamRadioDude/NanoVNA-DipStick#readme).
 
