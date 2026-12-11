@@ -4,7 +4,7 @@ Versions are `V2-x.y`, each based on a DipStick release (DT-x.yz). DipStick's
 own changes are in
 [its changelog](https://github.com/HamRadioDude/NanoVNA-DipStick/blob/main/CHANGELOG-DT.md).
 
-## V2-0.4 (test release, not yet on the unit)
+## V2-0.4
 
 Brings the port up to DipStick DT-1.13. All of DipStick's files in `dt/` are
 now exactly DipStick's: the port-picture hook (`DT_HOST_PORT_ARROW`) was merged
@@ -24,8 +24,10 @@ upstream as PR #21, so the port no longer changes any of them.
   RELEASED once on the lift, as on the H4. DT-1.13 waits for NONE after every
   tap; the old answer (RELEASED for as long as the screen was untouched) would
   have frozen the screen after the first tap.
-- Checked in the emulator: taps, Settings, About (DT-1.13), help, power-on
-  rescue keys and the bootloader hand-off.
+- Tested on the unit (flashed over V2-0.3, calibration and settings kept):
+  taps, Touch calibration started by a tap, the calibration wizard's
+  wrong-part check (a LOAD at the OPEN step), NO DIP with an open port, and
+  About showing DT-1.13.
 
 ## V2-0.3 (first full release)
 
