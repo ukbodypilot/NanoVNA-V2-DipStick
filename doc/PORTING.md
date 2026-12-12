@@ -59,6 +59,8 @@ All changes are marked `#ifdef DT_V2`; the H4 code is still there.
   - No calibration spike repair. It fixed glitches from the H4's 300 MHz
     generator switch and works on error terms; the V2 has neither.
 - `dt_screens.c`: the About text.
+- On the Plus4 (`DT_PLUS4`): its own About line, and no port picture yet. See
+  [PLUS4.md](PLUS4.md).
 - The SWR, impedance, dip, bandwidth and cable maths is unchanged, and so is
   the V2's measurement and calibration maths.
 

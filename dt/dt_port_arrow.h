@@ -5,8 +5,17 @@
  * way DipStick draws it, both SMA ports are on the right-hand long side:
  * PORT 1 (S11) is the lower one, PORT 2 the upper one.
  * Defines port_arrow() and DT_PORT1_HINT, drawn in the band above y = 92.
+ * The Plus4 build only names the port: no picture until somebody with the
+ * unit has checked which way round it sits.
  * GPL v3 or later.
  */
+#ifdef DT_PLUS4
+#define DT_PORT1_HINT "Screw the OPEN onto PORT 1. Finger-tight is enough."
+static void port_arrow(void) {
+  dt_text(DT_W / 2, 26, &dt_font_big, T->accent_text, DT_CENTER, "PORT 1");
+  dt_text(DT_W / 2, 58, &dt_font_small, T->muted, DT_CENTER, "S11 " MDOT " PORT 2 is not used");
+}
+#else
 #define DT_PORT1_HINT "Screw the OPEN onto PORT 1, the lower connector on the right side. Finger-tight is enough."
 static void port_arrow(void) {
   dt_text(18, 22, &dt_font_big, T->accent_text, DT_LEFT, "PORT 1");
@@ -22,3 +31,4 @@ static void port_arrow(void) {
   static const int16_t arrow[] = {288, 63, 300, 51, 300, 58, 314, 58, 314, 68, 300, 68, 300, 75};
   dt_poly(arrow, 7, T->accent);
 }
+#endif

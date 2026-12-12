@@ -129,6 +129,11 @@ static volatile bool dt_collect_done;
 static bool dt_saw_sweep_start;
 void dt_host_push_event(UIHW::UIEvent e);
 void dt_host_init(void);
+#if BOARD_REVISION < 4
+static inline uint32_t dt_time_us(void) { return systemTimeCounter; }
+#else
+uint32_t dt_time_us(void);
+#endif
 #endif
 
 static void adc_process();
@@ -226,6 +231,14 @@ sys_syscall_t sys_syscall = (sys_syscall_t) 0x08000151;
 sys_setSweep_args currSweepArgs;
 sys_setTimings_args currTimingsArgs;
 
+// Points in the running sweep. The Plus4 sweeps in NanoRFE's own code, and
+// vnaMeasurement.sweepPoints then stays at its initial 1.
+#if BOARD_REVISION < 4
+#define CURRENT_SWEEP_POINTS (vnaMeasurement.sweepPoints)
+#else
+#define CURRENT_SWEEP_POINTS (currSweepArgs.nPoints)
+#endif
+
 void sweepMutateParams(int freqIndex, sys_sweepPoint* outParams);
 
 void setHWSweep(const sys_setSweep_args& sweepArgs) {
@@ -278,13 +291,33 @@ static void dsp_timer_setup() {
 
 extern "C" void tim1_up_isr() {
 	TIM1_SR = 0;
+#if BOARD_REVISION < 4
 	systemTimeCounter += tim1Period;
+#endif
 	adc_process();
 }
 extern "C" void tim2_isr() {
 	TIM2_SR = 0;
+#if BOARD_REVISION >= 4
+	systemTimeCounter += tim2Period;     // TIM1 belongs to NanoRFE's code here
+#endif
 	UIHW::checkButtons();
 }
+
+#if defined(DT_V2) && BOARD_REVISION >= 4
+// Microseconds since start: the 50 ms ticks plus TIM2's own 1 MHz count.
+// Never runs backwards, if read just as TIM2 wraps.
+uint32_t dt_time_us(void) {
+	static volatile uint32_t last;
+	uint32_t base, now;
+	do {
+		base = systemTimeCounter;
+		now = base + TIM_CNT(TIM2);
+	} while(base != systemTimeCounter);
+	if(int32_t(now - last) < 0) return last;
+	return last = now;
+}
+#endif
 
 static int si5351_doUpdate(uint32_t freqHz) {
 	// round frequency to values that can be accurately set, so that IF frequency is not wrong
@@ -1128,7 +1161,7 @@ static void measurementEmitDataPoint(int freqIndex, freqHz_t freqHz, VNAObservat
 		// Collect measure start from freqIndex, need collect all data
 		if(collectMeasurementState == 0) {
 			collectMeasurementState = 1;
-			collectMeasurementOffset = freqIndex > 0 ? freqIndex - 1 : vnaMeasurement.sweepPoints - 1;
+			collectMeasurementOffset = freqIndex > 0 ? freqIndex - 1 : CURRENT_SWEEP_POINTS - 1;
 		} else if(collectMeasurementState == 1 && collectMeasurementOffset == freqIndex) {
 			collectMeasurementState = 0;
 #if 0
@@ -1526,10 +1559,29 @@ static bool processDataPoint() {
 		rdRPos = (rdRPos + 1) & usbTxQueueMask;
 		usbTxQueueRPos = rdRPos;
 
-		if(freqIndex == vnaMeasurement.sweepPoints - 1) {
+#if defined(DT_V2) && BOARD_REVISION >= 4
+		// The Plus4 sweeps fast enough to fill the queue while the screen is
+		// drawn. Points are then dropped and the old values stay, which looks
+		// like a spike: only report sweeps that arrived whole. After three
+		// broken ones in a row report anyway, so the screen never freezes.
+		static int lastIndex;
+		static bool whole;
+		static uint8_t broken;
+		if(freqIndex == 0) whole = true;
+		else if(freqIndex != lastIndex && freqIndex != lastIndex + 1) whole = false;
+		lastIndex = freqIndex;
+		if(freqIndex == CURRENT_SWEEP_POINTS - 1) {
+			transform_domain();
+			if(!whole && ++broken < 4) return false;
+			broken = 0;
+			return true;
+		}
+#else
+		if(freqIndex == CURRENT_SWEEP_POINTS - 1) {
 			transform_domain();
 			return true;
 		}
+#endif
 	}
 	return false;
 }
@@ -1548,8 +1600,8 @@ static void dt_run_one_event() {
 void dt_host_collect_blocking(int type) {
 	dt_collect_done = false;
 	UIActions::cal_collect(type);
-	uint32_t t0 = systemTimeCounter;
-	while(!dt_collect_done && (systemTimeCounter - t0) < 30000000) {
+	uint32_t t0 = dt_time_us();
+	while(!dt_collect_done && (dt_time_us() - t0) < 30000000) {
 		cmdInputFIFO.drain();
 		processDataPoint();
 		dt_run_one_event();
@@ -1559,8 +1611,8 @@ void dt_host_collect_blocking(int type) {
 void dt_host_sweep_blocking() {
 	usbTxQueueRPos = usbTxQueueWPos;
 	dt_saw_sweep_start = false;
-	uint32_t t0 = systemTimeCounter;
-	while((systemTimeCounter - t0) < 10000000) {
+	uint32_t t0 = dt_time_us();
+	while((dt_time_us() - t0) < 10000000) {
 		cmdInputFIFO.drain();
 		if(processDataPoint() && dt_saw_sweep_start)
 			break;

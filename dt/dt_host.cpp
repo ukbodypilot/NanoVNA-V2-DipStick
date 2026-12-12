@@ -29,6 +29,11 @@ enum { EVT_SINGLE_CLICK_V2 = 0x01, EVT_DOWN_LONG_V2 = 0x04, EVT_UP_V2 = 0x10, EV
 void dt_host_collect_blocking(int type);
 void dt_host_sweep_blocking(void);
 extern volatile uint32_t systemTimeCounter;
+#if BOARD_REVISION < 4
+static inline uint32_t dt_time_us(void) { return systemTimeCounter; }   // ticked by the 40 kHz measurement timer
+#else
+uint32_t dt_time_us(void);
+#endif
 
 // Same layout as properties_t in dt_host.h (the C view of a slot header)
 struct dt_props_view {
@@ -63,7 +68,7 @@ dt_config_t *dt_config(void) { return &config.dt; }
 //------------------------------------------------------------------------------
 uint32_t chVTGetSystemTimeX(void) {
 	static uint32_t last_us, ms, rem_us;
-	uint32_t now = systemTimeCounter;
+	uint32_t now = dt_time_us();
 	uint32_t d = now - last_us + rem_us;
 	last_us = now;
 	ms += d / 1000;
@@ -267,8 +272,8 @@ struct touch_pt { int x, y; };
 
 static bool touch_lifted(uint32_t us) {                     // nothing touching for this long (a bounce restarts it)
 	uint16_t x, y;                                          // never the result: a read during the lift is garbage
-	uint32_t t0 = systemTimeCounter;
-	while (systemTimeCounter - t0 < us)
+	uint32_t t0 = dt_time_us();
+	while (dt_time_us() - t0 < us)
 		if (UIHW::touchPosition(x, y)) return false;
 	return true;
 }

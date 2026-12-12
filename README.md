@@ -39,7 +39,8 @@ is [here](doc/img/real-unit-main-menu.png) (V2-0.6). The measurement screens
 |---|---|
 | **Tested on** | Zeenko SAA-2N (shows HW 2_2): GD32F303 MCU, 4" 480 x 320 ST7796 screen, resistive touch, 3-way jog lever |
 | **Should work on** | Other 4" NanoVNA V2_2 boards with the ST7796 screen (if the picture is upside down, change Settings > Screen) |
-| **Not for** | 2.8" V2 units (the screen is too small for DipStick's 320 x 480 layout), the 3" SAA-2 with SMA connectors (different screen: it stays white; flash its own firmware to go back), NanoVNA-F V2 (DipStick has [its own builds](https://github.com/HamRadioDude/NanoVNA-DipStick/releases) for it), NanoVNA V2 Plus4 / Plus4 Pro (different board), NanoVNA-H / H4 (use [DipStick](https://github.com/HamRadioDude/NanoVNA-DipStick) itself) |
+| **Being tested** | NanoVNA V2 Plus4 / Plus4 Pro: a separate [test build](doc/PLUS4.md) that has not run on a real unit yet. Don't flash the normal file to a Plus4 |
+| **Not for** | 2.8" V2 units (the screen is too small for DipStick's 320 x 480 layout), the 3" SAA-2 with SMA connectors (different screen: it stays white; flash its own firmware to go back), NanoVNA-F V2 (DipStick has [its own builds](https://github.com/HamRadioDude/NanoVNA-DipStick/releases) for it), NanoVNA-H / H4 (use [DipStick](https://github.com/HamRadioDude/NanoVNA-DipStick) itself) |
 
 ## What you get
 

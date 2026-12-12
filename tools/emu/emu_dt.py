@@ -29,7 +29,8 @@ for line in subprocess.run(['arm-none-eabi-nm', '-C', elf], capture_output=True,
         syms.setdefault(p[2], int(p[0], 16))
 def S(n): return syms[n]
 
-FLASH, APP, RAM = 0x08000000, 0x08004000, 0x20000000
+FLASH, APP, RAM = 0x08000000, S('vector_table'), 0x20000000   # app: 0x08004000, Plus4 0x08008000
+FLIP = APP == 0x08004000              # the SAA-2N build's default, its panel sits 180 degrees round
 RET = 0x08000100                      # return trap (bootloader area, never executed)
 code = open(img_path, 'rb').read()
 uc = Uc(UC_ARCH_ARM, UC_MODE_THUMB | UC_MODE_MCLASS)
@@ -157,9 +158,9 @@ def event(btn, typ):
     call(S('dt_host_push_event(UIHW::UIEvent)'), btn | (typ << 8))
     call('dt_host_input')
 
-def raw_for(lx, ly):                    # inverse of read_touch, with the defaults (FLIP on)
+def raw_for(lx, ly):                    # inverse of read_touch, with the build's defaults
     cal = struct.unpack('<4h', uc.mem_read(S('config') + 20, 8))   # config_t.touch_cal
-    px, py = 480 - lx, 320 - ly                                      # build default: FLIP on
+    px, py = (480 - lx, 320 - ly) if FLIP else (lx, ly)
     return int(px * cal[2] / 16 + cal[0]), int(py * cal[3] / 16 + cal[1])
 
 call('dt_ui_start')

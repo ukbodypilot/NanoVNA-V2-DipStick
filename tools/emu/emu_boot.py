@@ -19,7 +19,7 @@ for line in subprocess.run(['arm-none-eabi-nm', '-C', elf], capture_output=True,
 BOARDINIT = syms['board::boardInit()']
 PINS = {'left': 11, 'center': 12, 'right': 13}
 
-FLASH, APP, RAM = 0x08000000, 0x08004000, 0x20000000
+FLASH, APP, RAM = 0x08000000, syms['vector_table'], 0x20000000   # app: 0x08004000, Plus4 0x08008000
 GPIOB = 0x40010C00
 AIRCR = 0xE000ED0C
 MAGIC_ADDR, MAGIC = RAM + 48 * 1024 - 4, 0xDEADBABE

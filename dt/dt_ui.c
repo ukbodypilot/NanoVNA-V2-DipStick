@@ -694,7 +694,11 @@ static void dt_build_model(void) {
 #if defined(DT_FV2)
     M.version = dt_fv2_about[0] ? dt_fv2_about : DT_VERSION " \x80 " DT_FV2_NAME DT_FV2_VERSION;
 #elif defined(DT_V2)
+#ifdef DT_PLUS4
+    M.version = DT_VERSION " \x80 V2 Plus4 test build";
+#else
     M.version = DT_VERSION " \x80 V2_2 / SAA-2N port";
+#endif
 #else
     M.version = DT_VERSION " \x80 NanoVNA-D 1.2.52";
 #endif

@@ -13,6 +13,7 @@
 ```
 ./build-saa2n.sh          # DipStick (DT=1), the SAA-2N flash layout
 ./build-saa2n.sh stock    # the stock V2 interface, original layout
+./build-plus4.sh          # DipStick test build for the V2 Plus4 (see PLUS4.md)
 ```
 
 The output is `binary.bin`, linked for the bootloader at 0x08004000; the
@@ -72,6 +73,16 @@ touches all over the screen:
 
 ```
 emu/bin/python tools/emu/emu_touchcal.py binary.bin binary.elf
+```
+
+**`emu_plus4.py`** runs the whole Plus4 image from reset, with a stand-in for
+NanoRFE's measurement code that sends sweeps of a simulated antenna through an
+imperfect port. It goes through the real main loop, calibration and flash
+saving, and checks that every sweep is waited for in full and that nothing is
+written to NanoRFE's flash or the app:
+
+```
+emu/bin/python tools/emu/emu_plus4.py binary.bin binary.elf out "WAIT:200,C,C,WAIT:600,C,WAIT:800,C,WAIT:800,C,WAIT:1200,SHOT:cal,REBOOT,WAIT:500,L,C,WAIT:4000,SHOT:scan"
 ```
 
 **`emu_bootloader.py`** runs the V2 bootloader (`bootloader/binary.bin`) with

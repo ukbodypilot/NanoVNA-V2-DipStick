@@ -75,7 +75,15 @@ def run(mirror, swap, garbage=True, bounce=False, short=False, miss=False, cance
     tc = S('systemTimeCounter')
     def tick(uc, access, addr, size, value, _):
         v = struct.unpack('<I', uc.mem_read(tc, 4))[0]; uc.mem_write(tc, struct.pack('<I', (v + 500) & 0xffffffff))
-    h2 = uc.hook_add(UC_HOOK_MEM_READ, tick, begin=tc, end=tc + 3)
+    cnt = {'v': 0}
+    def tick2(uc, access, addr, size, value, _):        # Plus4: 50 ms ticks plus TIM2's count
+        cnt['v'] += 500
+        if cnt['v'] >= 50000:
+            cnt['v'] -= 50000
+            v = struct.unpack('<I', uc.mem_read(tc, 4))[0]; uc.mem_write(tc, struct.pack('<I', (v + 50000) & 0xffffffff))
+        uc.mem_write(0x40000024, struct.pack('<I', cnt['v']))
+    h2 = (uc.hook_add(UC_HOOK_MEM_READ, tick2, begin=0x40000024, end=0x40000027) if g['APP'] == 0x08008000
+          else uc.hook_add(UC_HOOK_MEM_READ, tick, begin=tc, end=tc + 3))
     before = bytes(uc.mem_read(S('config'), 64))
     try:
         call('ui_touch_cal_exec')
