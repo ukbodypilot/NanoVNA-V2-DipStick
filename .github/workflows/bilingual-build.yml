@@ -16,7 +16,7 @@ jobs:
       - name: Install toolchain and font generator
         run: |
           sudo apt-get update
-          sudo apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-dev python3-pil fonts-noto-cjk
+          sudo apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-dev python3-pil fonts-noto-cjk python3-unicorn
       - name: Generate resources and run host renderer smoke test
         run: |
           python3 tools/gen_zh_font.py
@@ -26,6 +26,26 @@ jobs:
         run: |
           ./build-saa2n.sh
           test "$(stat -c %s binary.bin)" -le 180224
+      - name: Exercise language selection and saved-config restore in the ARM UI emulator
+        run: |
+          python3 tools/emu/emu_dt.py binary.bin binary.elf screenshots 'ASSERT_LANG:0,SHOT:main-en,P:120:256,SHOT:settings-en,P:120:307,ASSERT_LANG:1,ASSERT_SAVED:1,SHOT:settings-zh,RESTART,ASSERT_LANG:1,SHOT:main-zh,P:120:256,P:120:307,ASSERT_LANG:0,ASSERT_SAVED:0,SHOT:settings-en-restored,RESTART,ASSERT_LANG:0'
+          python3 - <<'PY'
+          from PIL import Image
+          from pathlib import Path
+          files = sorted(Path('screenshots').glob('*.png'))
+          assert len(files) == 5, files
+          for p in files:
+              assert Image.open(p).size == (320, 480), p
+          assert Path('screenshots/main-en.png').read_bytes() != Path('screenshots/main-zh.png').read_bytes()
+          assert Path('screenshots/settings-en.png').read_bytes() != Path('screenshots/settings-zh.png').read_bytes()
+          PY
+      - name: Upload emulator screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bilingual-ui-screenshots
+          path: screenshots/
+          if-no-files-found: ignore
       - name: Upload build log on failure
         if: failure()
         uses: actions/upload-artifact@v4
@@ -42,3 +62,20 @@ jobs:
             binary.elf
             build.log
           if-no-files-found: error
+  aislop:
+    name: aislop audit (Python tooling only)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Audit Python tools
+        run: npx --yes aislop@0.10.2 scan tools --json > aislop-report.json
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aislop-python-report
+          path: aislop-report.json
+          if-no-files-found: ignore

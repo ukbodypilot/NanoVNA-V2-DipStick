@@ -43,7 +43,9 @@ uc.mem_write(APP, code)
 d0, d1, la = S('_data'), S('_edata'), S('_data_loadaddr')
 uc.mem_write(d0, bytes(uc.mem_read(la, d1 - d0)))
 
-state = {'madctl': [], 'touch': None, 'bulks': 0, 'steps': 0}
+state = {'madctl': [], 'touch': None, 'bulks': 0, 'steps': 0,
+         'saved_dt': None, 'config_saves': 0}
+dt_cfg_address = None
 fb = Image.new('RGB', (480, 480), (255, 0, 255))
 extent = [0, 0]
 
@@ -112,6 +114,16 @@ for n in ['config_save', 'UIActions::config_save', 'UIActions::caldata_save', 'U
           'UIActions::enterBootload']:
     if n in syms: hooks[n] = lambda uc, a, s, _: ret(uc, 0)
     else: print('no symbol', n)
+# Save the five DipStick config bytes when the real firmware requests a save.
+# This replaces flash writes but checks that a language toggle actually invokes them.
+def h_config_save(uc, addr, size, _):
+    if dt_cfg_address is not None:
+        state['saved_dt'] = bytes(uc.mem_read(dt_cfg_address, 5))
+        state['config_saves'] += 1
+    ret(uc, 0)
+
+if 'config_save' in syms:
+    hooks['config_save'] = h_config_save
 for n, fn in hooks.items():
     a = S(n) & ~1
     uc.hook_add(UC_HOOK_CODE, fn, begin=a, end=a)
@@ -162,9 +174,26 @@ def raw_for(lx, ly):                    # inverse of read_touch, with the defaul
     px, py = 480 - lx, 320 - ly                                      # build default: FLIP on
     return int(px * cal[2] / 16 + cal[0]), int(py * cal[3] / 16 + cal[1])
 
+dt_cfg_address = call('dt_config')
 call('dt_ui_start')
 for step in script.split(','):
-    if step.startswith('SHOT:'): shot(step[5:])
+    if step.startswith('ASSERT_LANG:'):
+        expected = int(step.split(':')[1])
+        assert call('dt_lang_zh') == expected, (step, 'language mismatch')
+        assert not call('dt_gfx_overflow'), (step, 'display list overflow')
+        print(step, 'passed')
+    elif step.startswith('ASSERT_SAVED:'):
+        expected = 0x5a if int(step.split(':')[1]) else 0
+        assert state['saved_dt'] is not None and state['saved_dt'][4] == expected, (step, state['saved_dt'])
+        print(step, 'passed')
+    elif step == 'RESTART':
+        # Simulate a fresh runtime language variable and restore the saved config.
+        assert state['saved_dt'] is not None
+        call('dt_lang_set', 0)
+        uc.mem_write(dt_cfg_address, bytes(5))
+        uc.mem_write(dt_cfg_address, state['saved_dt'])
+        call('dt_ui_start')
+    elif step.startswith('SHOT:'): shot(step[5:])
     elif step == 'SWEEP': call('dt_ui_draw', 1)
     elif step.startswith(('T:', 'P:')):
         k, x, y = step.split(':')
