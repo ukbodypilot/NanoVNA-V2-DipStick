@@ -19,6 +19,7 @@
 #include "../ui.hpp"
 #include "../plot.hpp"
 #include "dt_shared.h"
+#include "dt_i18n.h"
 
 using namespace mculib;
 
@@ -291,14 +292,49 @@ static bool wait_touch_raw(touch_pt *p) {
 		return true;
 	}
 }
+// These two exceptional screens use the landscape/native LCD path, not DipStick's
+// portrait strip renderer. Render the same compact glyph subset into a DMA tile.
+static void host_zh_line(const char *text, int x, int y, int size, uint16_t color) {
+	const char *s = dt_translate(text);
+	ili9341_set_foreground(color);
+	while (*s) {
+		uint16_t cp = dt_next_codepoint(&s);
+		const uint8_t *packed = cp > 255 ? dt_zh_glyph(cp) : nullptr;
+		if (packed) {
+			// dt_zh_glyph returns an opaque compressed record, not a bitmap.
+			// Use the same decoder and pixel-center sampling as dt_gfx.c.
+			uint16_t rows[14];
+			dt_zh_rows(packed, rows);
+			ili9341_spi_wait_bulk();
+			for (int r = 0; r < size; r++) {
+				uint16_t row = rows[(2 * r + 1) * 14 / (2 * size)];
+				for (int c = 0; c < size; c++) {
+					int sc = (2 * c + 1) * 14 / (2 * size);
+					ili9341_spi_buffer[r * size + c] = (row & (1u << (13 - sc))) ? color : 0;
+				}
+			}
+			ili9341_bulk(x, y, size, size);
+			x += size;
+		} else {
+			char ascii[2] = {char(cp <= 127 ? cp : '?'), 0};
+			ili9341_drawstring_size(ascii, x, y, 1);
+			x += 8;
+		}
+	}
+}
 static void cross_screen(int cx, int cy, const char *msg) {
 	ili9341_set_foreground(0xffff);
 	ili9341_set_background(RGB565(0, 0, 0));
 	ili9341_fill(0, 0, LCD_WIDTH, LCD_HEIGHT, 0x0000);
 	ili9341_line(cx - 16, cy, cx + 16, cy);
 	ili9341_line(cx, cy - 16, cx, cy + 16);
-	ili9341_drawstring(msg, 130, LCD_HEIGHT / 2 - 10);
-	ili9341_drawstring("Press the jog in to cancel", 130, LCD_HEIGHT / 2 + 10);
+	if (dt_lang_zh()) {
+		host_zh_line(msg, 130, LCD_HEIGHT / 2 - 18, 18, 0xffff);
+		host_zh_line("Press the jog in to cancel", 130, LCD_HEIGHT / 2 + 10, 18, 0xffff);
+	} else {
+		ili9341_drawstring(msg, 130, LCD_HEIGHT / 2 - 10);
+		ili9341_drawstring("Press the jog in to cancel", 130, LCD_HEIGHT / 2 + 10);
+	}
 }
 // counts over span pixels -> counts per 16 pixels, rounded
 static int touch_scale(int d, int span) { return (d * 16 + (d < 0 ? -span : span) / 2) / span; }
@@ -348,6 +384,17 @@ void ui_enter_dfu(void) {
 	ili9341_fill(0, 0, 320, 480, RGB565(0, 0, 0));
 	ili9341_set_background(RGB565(0, 0, 0));
 	ili9341_set_foreground(RGB565(255, 212, 0));            // DipStick yellow
+	if (dt_lang_zh()) {
+		host_zh_line("FIRMWARE UPDATE", 16, 40, 28, RGB565(255, 212, 0));
+		host_zh_line("Bootloader ready.", 16, 130, 20, 0xffff);
+		host_zh_line("Connect USB and run", 16, 170, 20, 0xffff);
+		ili9341_drawstring_size("bootload_firmware.py", 16, 194, 2);
+		host_zh_line("To cancel: switch off", 16, 250, 20, RGB565(176, 176, 176));
+		host_zh_line("and on again.", 16, 274, 20, RGB565(176, 176, 176));
+		ili9341_spi_wait_bulk();
+		UIActions::enterBootload();
+		return;
+	}
 	ili9341_drawstring_size("FIRMWARE", 16, 40, 3);
 	ili9341_drawstring_size("UPDATE", 16, 78, 3);
 	ili9341_set_foreground(0xffff);

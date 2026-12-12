@@ -9,7 +9,8 @@ are replaced: lcd_bulk (captured into a framebuffer), ili9341_set_madctl
 
 Usage: emu_dt.py binary.bin binary.elf outdir [script]
 script: comma list of steps: R L C LONG (jog right/left/click/long press),
-        T:x:y (touch, landscape x,y), P:x:y (touch, portrait x,y), SWEEP (a sweep finished), SHOT:name
+        T:x:y (touch, landscape x,y), P:x:y (touch, portrait x,y), SWEEP (a sweep finished), SHOT:name,
+        NATIVE:en or NATIVE:zh (DFU and all touch calibration screens; no actual reset)
 """
 import os, struct, subprocess, sys
 from unicorn import *
@@ -43,7 +44,9 @@ uc.mem_write(APP, code)
 d0, d1, la = S('_data'), S('_edata'), S('_data_loadaddr')
 uc.mem_write(d0, bytes(uc.mem_read(la, d1 - d0)))
 
-state = {'madctl': [], 'touch': None, 'bulks': 0, 'steps': 0}
+state = {'madctl': [], 'touch': None, 'bulks': 0, 'steps': 0,
+         'saved_dt': None, 'config_saves': 0}
+dt_cfg_address = None
 fb = Image.new('RGB', (480, 480), (255, 0, 255))
 extent = [0, 0]
 
@@ -77,11 +80,29 @@ def h_touch(uc, addr, size, _):
     state['touch'] = None                                  # one read while held, then lifted
     ret(uc, 1)
 
+def native_size():
+    return (480, 320) if state['madctl'][-1] & 0x20 else (320, 480)
+
+def native_bounds(x, y, w, h):
+    width, height = native_size()
+    assert 0 <= x and 0 <= y and x+w <= width and y+h <= height, (x,y,w,h,width,height)
+
+def swap_native_buffer():
+    if state.get('native'):
+        p = S('ili9341_spi_buffer')
+        base = S('ili9341_spi_buffers')
+        ptr = struct.unpack('<I', uc.mem_read(p, 4))[0]
+        assert ptr in (base, base+2048), hex(ptr)
+        uc.mem_write(p, struct.pack('<I', base+2048 if ptr == base else base))
+
 def h_ili_bulk(uc, addr, size, _):
     # the V2 driver's own path (text drawn by the host, e.g. the firmware-update screen):
     # same as lcd_bulk, but the pixels are wherever ili9341_spi_buffer points
     x, y, w, h = [uc.reg_read(r) for r in (UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3)]
     assert 0 < w * h <= 2048, (x, y, w, h)
+    if state.get('native'):
+        native_bounds(x, y, w, h)
+        assert w*h <= 1024, (w,h)
     buf = struct.unpack('<I', bytes(uc.mem_read(S('ili9341_spi_buffer'), 4)))[0]
     raw = bytes(uc.mem_read(buf, w * h * 2))
     for i in range(w * h):
@@ -90,14 +111,18 @@ def h_ili_bulk(uc, addr, size, _):
         if 0 <= px < 480 and 0 <= py < 480:
             fb.putpixel((px, py), (((v >> 11) & 31) * 255 // 31, ((v >> 5) & 63) * 255 // 63, (v & 31) * 255 // 31))
     state['bulks'] += 1
+    swap_native_buffer()
     ret(uc)
 
 def h_ili_fill(uc, addr, size, _):
     x, y, w, h = [uc.reg_read(r) for r in (UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3)]
+    if state.get('native'):
+        native_bounds(x, y, w, h)
     c = struct.unpack('<I', bytes(uc.mem_read(uc.reg_read(UC_ARM_REG_SP), 4)))[0] & 0xffff
     v = ((c & 0xff) << 8) | (c >> 8)                       # RGB565() colours are byte-swapped
     rgb = (((v >> 11) & 31) * 255 // 31, ((v >> 5) & 63) * 255 // 63, (v & 31) * 255 // 31)
     fb.paste(rgb, (max(x, 0), max(y, 0), min(x + w, 480), min(y + h, 480)))
+    swap_native_buffer()
     ret(uc)
 
 hooks = {
@@ -112,6 +137,16 @@ for n in ['config_save', 'UIActions::config_save', 'UIActions::caldata_save', 'U
           'UIActions::enterBootload']:
     if n in syms: hooks[n] = lambda uc, a, s, _: ret(uc, 0)
     else: print('no symbol', n)
+# Save the five DipStick config bytes when the real firmware requests a save.
+# This replaces flash writes but checks that a language toggle actually invokes them.
+def h_config_save(uc, addr, size, _):
+    if dt_cfg_address is not None:
+        state['saved_dt'] = bytes(uc.mem_read(dt_cfg_address, 5))
+        state['config_saves'] += 1
+    ret(uc, 0)
+
+if 'config_save' in syms:
+    hooks['config_save'] = h_config_save
 for n, fn in hooks.items():
     a = S(n) & ~1
     uc.hook_add(UC_HOOK_CODE, fn, begin=a, end=a)
@@ -146,11 +181,44 @@ ia, ie = S('__init_array_start'), S('__init_array_end')
 for p in range(ia, ie, 4):
     f = struct.unpack('<I', uc.mem_read(p, 4))[0]
     if f not in (0, 0xffffffff): call(f & ~1)
+# Native LCD paths also run outside DFU; bind the hardware wait after init.
+h_bind_wait(uc, 0, 0, None)
 
 def shot(name):
     w, h = extent if extent[0] else (480, 480)
     fb.crop((0, 0, w, h)).save(os.path.join(outdir, name + '.png'))
     print(f'{name}: {w}x{h}  madctl={[hex(m) for m in state["madctl"]]}  strips={state["bulks"]}')
+
+def native_shot(name):
+    w, h = native_size()
+    fb.crop((0, 0, w, h)).save(os.path.join(outdir, name + '.png'))
+
+def native_screens(lang):
+    # The actual drawing and calibration state machine run on ARM. Replace
+    # only blocking raw touch acquisition with deterministic missed crosses,
+    # then cancel on retry, so no calibration data is written.
+    call('dt_lang_set', int(lang == 'zh'))
+    state['native'] = True
+    call('ui_enter_dfu')
+    native_shot('dfu-' + lang)
+    call('lcd_set_rotation', 0)
+    sequence = [('touch-1', (1000,1000)), ('touch-2', (1100,1000)),
+                ('touch-3', (1100,1100)), ('touch-retry', None)]
+    def raw_wait(uc, addr, size, _):
+        name, point = sequence.pop(0)
+        native_shot(name + '-' + lang)
+        if point is not None:
+            uc.mem_write(uc.reg_read(UC_ARM_REG_R0), struct.pack('<ii', *point))
+        ret(uc, int(point is not None))
+    a = S('wait_touch_raw') & ~1
+    hook = uc.hook_add(UC_HOOK_CODE, raw_wait, begin=a, end=a)
+    try:
+        call('ui_touch_cal_exec')
+        assert not sequence, sequence
+    finally:
+        uc.hook_del(hook)
+        state['native'] = False
+    call('lcd_set_rotation', 1)
 
 EV = {'R': (3, 1), 'L': (2, 1), 'C': (4, 3), 'LONG': (4, 5)}
 def event(btn, typ):
@@ -162,9 +230,30 @@ def raw_for(lx, ly):                    # inverse of read_touch, with the defaul
     px, py = 480 - lx, 320 - ly                                      # build default: FLIP on
     return int(px * cal[2] / 16 + cal[0]), int(py * cal[3] / 16 + cal[1])
 
+dt_cfg_address = call('dt_config')
 call('dt_ui_start')
+call('dt_ui_draw', 0)  # startup schedules, rather than immediately paints, the main menu
 for step in script.split(','):
-    if step.startswith('SHOT:'): shot(step[5:])
+    if step.startswith('ASSERT_LANG:'):
+        expected = int(step.split(':')[1])
+        assert call('dt_lang_zh') == expected, (step, 'language mismatch')
+        # The accessor is dead-stripped in release firmware; inspect the actual renderer state.
+        assert struct.unpack('<i', uc.mem_read(S('overflow'), 4))[0] == 0, (step, 'display list overflow')
+        print(step, 'passed')
+    elif step.startswith('ASSERT_SAVED:'):
+        expected = 0x5a if int(step.split(':')[1]) else 0
+        assert state['saved_dt'] is not None and state['saved_dt'][4] == expected, (step, state['saved_dt'])
+        print(step, 'passed')
+    elif step == 'RESTART':
+        # Simulate a fresh runtime language variable and restore the saved config.
+        assert state['saved_dt'] is not None
+        call('dt_lang_set', 0)
+        uc.mem_write(dt_cfg_address, bytes(5))
+        uc.mem_write(dt_cfg_address, state['saved_dt'])
+        call('dt_ui_start')
+        call('dt_ui_draw', 0)
+    elif step.startswith('NATIVE:'): native_screens(step.split(':')[1])
+    elif step.startswith('SHOT:'): shot(step[5:])
     elif step == 'SWEEP': call('dt_ui_draw', 1)
     elif step.startswith(('T:', 'P:')):
         k, x, y = step.split(':')

@@ -10,6 +10,9 @@
  */
 #ifdef __DT_UI__
 #include "dt_screens.h"
+#include "dt_i18n.h"
+// The V2 has no generator-chip setting. Reuse its existing byte, preserving flash layout.
+#define DT_LANG_ZH_MAGIC 0x5a
 
 void lcd_set_rotation(uint8_t r);
 void lcd_set_flip(bool flip);
@@ -116,7 +119,7 @@ enum { S_THEME, S_JOG, S_TOUCH, S_REF, S_ITU, S_ABOUT, S_COUNT, S_BRIGHT = S_COU
 // V2_2: no dimmable backlight, no SD card, no H4 generator chip: those entries
 // sit past S_COUNT, so they are never listed (their code stays as is). They
 // start at S_COUNT's own number so the last one stays inside M.items[].
-enum { S_THEME, S_SCREEN, S_JOG, S_TOUCH, S_REF, S_ITU, S_DFU, S_ABOUT, S_COUNT, S_BRIGHT = S_COUNT, S_GEN, S_BACKUP, S_RESTORE };
+enum { S_THEME, S_SCREEN, S_JOG, S_TOUCH, S_REF, S_ITU, S_DFU, S_LANGUAGE, S_ABOUT, S_COUNT, S_BRIGHT = S_COUNT, S_GEN, S_BACKUP, S_RESTORE };
 #else
 enum { S_THEME, S_BRIGHT, S_SCREEN, S_JOG, S_TOUCH, S_REF, S_ITU, S_GEN, S_BACKUP, S_RESTORE, S_DFU, S_ABOUT, S_COUNT };
 #endif
@@ -487,7 +490,7 @@ static void dt_build_model(void) {
       if (n) { char *p = dt_fmt_uint(cnt, n); strcpy(p, " saved"); M.items[M_SAVED].value = cnt; }
       else M.items[M_SAVED].value = "none"; }
     M.items[M_ADV].value = "charts, coax";
-    M.items[M_CAL].value = !any_cal ? "START HERE" : dt_cal_state() == 1 ? "OK" : "NEEDED";
+    M.items[M_CAL].value = !any_cal ? "START HERE" : dt_cal_state() == 1 ? (dt_lang_zh() ? "CAL OK" : "OK") : "NEEDED";
     M.items[M_CAL].value_good = any_cal && dt_cal_state() == 1;
     M.items[M_CAL].value_warn = !M.items[M_CAL].value_good;
     M.n_items = M_COUNT;
@@ -670,6 +673,10 @@ static void dt_build_model(void) {
       M.items[S_GEN].label = "Generator chip";      M.items[S_GEN].value = gen[config._band_mode < 3 ? config._band_mode : 0]; }
     M.items[S_DFU].label = "Firmware update";       M.items[S_DFU].value = U.dfu_armed ? "press again" : "DFU mode";
     M.items[S_DFU].value_warn = U.dfu_armed;
+#ifdef DT_V2
+    M.items[S_LANGUAGE].label = "Language";
+    M.items[S_LANGUAGE].value = dt_lang_zh() ? "Simplified Chinese" : "English";
+#endif
     M.items[S_ABOUT].label = "About";
     M.n_items = S_COUNT;
     M.note = U.sel == S_BACKUP || U.sel == S_RESTORE
@@ -677,6 +684,9 @@ static void dt_build_model(void) {
            : U.sel == S_GEN ? "Must match the H4's oscillator chip (most new ones are MS5351). Wrong = bad readings above 300 MHz."
            : U.sel == S_DFU ? "Press twice: the screen goes dark, ready for a new firmware over USB. Switch off and on to cancel."
            : U.sel == S_REF ? "75 " OHM " for TV coax and 75 " OHM " antennas. Calibrate with the usual 50 " OHM " LOAD."
+#ifdef DT_V2
+           : U.sel == S_LANGUAGE ? "Switch between English and Simplified Chinese."
+#endif
            : U.sel == S_ITU ? "IARU Region 1 Europe/Africa, 2 Americas, 3 Asia-Pacific. Sets Antenna Check MODE targets and band edges."
 #if defined(DT_FV2)
            : "CHANGE steps through each setting. Jog direction swaps what the left and right keys do.";
@@ -975,6 +985,9 @@ void dt_ui_enter(void) {
 }
 
 void dt_ui_start(void) {
+#ifdef DT_V2
+  dt_lang_set(config._band_mode == DT_LANG_ZH_MAGIC);
+#endif
   DT_LOG("dt start flags %x band %d", DT_CFG_FLAGS, DT_CFG_BAND);
   dt_itu_apply(dt_itu_load());                     // band edges + MODE table for the saved region
   // Once: bring over calibrations from the stock layout (factory or DipStick 0.6)
@@ -1723,6 +1736,12 @@ static void dt_select(void) {
       case S_RESTORE:
         if (!U.sd_armed) { U.sd_armed = 1; U.sd_msg = NULL; U.dirty = true; return; }   // first press asks
         U.sd_armed = 0; dt_sd_result(dt_sd_restore(0), " restored"); U.dirty = true; return;
+#ifdef DT_V2
+      case S_LANGUAGE:
+        dt_lang_set(!dt_lang_zh());
+        config._band_mode = dt_lang_zh() ? DT_LANG_ZH_MAGIC : 0;
+        break;
+#endif
       case S_ABOUT:  dt_go(V_ABOUT, 0); return;
     }
     dt_save_config();

@@ -6,3 +6,5 @@ gitversion.hpp
 *.*~
 tags
 cscope.out
+
+/dt/dt_i18n_generated.h

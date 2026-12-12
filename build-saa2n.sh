@@ -25,7 +25,7 @@ done
 make clean >/dev/null
 LOG=build.log
 # -o $LD: never let libopencm3's genlink rule regenerate (overwrite) the linker script
-make -j3 -o "$LD" BOARDNAME=board_v2_2 EXTRA_CFLAGS="$FLAGS" LDSCRIPT="$LD" DT=$DT >"$LOG" 2>&1 || { grep -E "error|Error" "$LOG" | head -30; exit 1; }
+make -j3 -o "$LD" BOARDNAME=board_v2_2 EXTRA_CFLAGS="$FLAGS" LDSCRIPT="$LD" DT=$DT >"$LOG" 2>&1 || { tail -n 100 "$LOG"; exit 1; }
 grep -E "warning:" "$LOG" | grep -v "move.h" | sort -u | head -20 || true
 grep -A2 "Memory region" "$LOG"
 git diff --quiet -- "$LD" || { echo "linker script was modified!"; exit 1; }
