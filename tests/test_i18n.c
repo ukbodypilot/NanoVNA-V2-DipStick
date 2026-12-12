@@ -66,9 +66,11 @@ static void check_small_glyphs(const char *key, unsigned count, uint16_t *buffer
 
 #ifdef DT_I18N_BASELINE
 static void check_baseline(void) {
-    assert(sizeof(dt_zh_codepoints)/sizeof(dt_zh_codepoints[0]) == 412);
-    assert(sizeof(dt_test_keys)/sizeof(dt_test_keys[0]) == 329);
-    for (unsigned i = 0; i < 412; ++i) {
+    const unsigned glyph_count = sizeof(dt_zh_codepoints)/sizeof(dt_zh_codepoints[0]);
+    const unsigned key_count = sizeof(dt_test_keys)/sizeof(dt_test_keys[0]);
+    assert(glyph_count == sizeof(dt_zh_bitmaps)/sizeof(dt_zh_bitmaps[0]));
+    assert(key_count == sizeof(dt_zh_strings)/sizeof(dt_zh_strings[0]));
+    for (unsigned i = 0; i < glyph_count; ++i) {
         const uint8_t *packed = dt_zh_glyph(dt_zh_codepoints[i]);
         assert(packed);
         uint16_t rows[14];
@@ -84,7 +86,7 @@ static void check_baseline(void) {
         }
     }
     assert(!dt_zh_glyph(0xffff));
-    for (unsigned i = 0; i < 329; ++i) {
+    for (unsigned i = 0; i < key_count; ++i) {
         assert(strlen(dt_test_keys[i]) == dt_zh_strings[i].len);
         uint32_t hash = 2166136261u;
         for (const unsigned char *p = (const unsigned char *)dt_test_keys[i]; *p; ++p)

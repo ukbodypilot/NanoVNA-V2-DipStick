@@ -1,7 +1,7 @@
 name: SAA-2N bilingual firmware
 on:
   push:
-    branches: [main, "feature/zh-en-i18n", "perf/lossless-font-size", "upstream/bilingual-saa2n"]
+    branches: [main, "upstream/bilingual-saa2n"]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -13,18 +13,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
-          fetch-depth: 0
       - name: Install toolchain and font generator
         run: |
           sudo apt-get update
           sudo apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-dev python3-pil fonts-noto-cjk python3-unicorn
       - name: Generate resources and run host renderer smoke test
         run: |
-          BASELINE=64d7b0f4153fb37e51ccecd910815650ab349983
-          mkdir -p /tmp/dt-reference/tools /tmp/dt-reference/dt
-          git show "$BASELINE:tools/gen_zh_font.py" > /tmp/dt-reference/tools/gen_zh_font.py
-          cp dt/zh_CN.txt /tmp/dt-reference/dt/zh_CN.txt
-          python3 /tmp/dt-reference/tools/gen_zh_font.py --output /tmp/dt-reference/dt/dt_i18n_reference.h
+          mkdir -p /tmp/dt-reference/dt
+          python3 tests/gen_i18n_reference.py --output /tmp/dt-reference/dt/dt_i18n_reference.h
           python3 tools/gen_zh_font.py --keys-output /tmp/dt-reference/dt/dt_i18n_test_keys.h
           cc -std=c11 -O2 -Wall -Wextra -DDT_I18N_BASELINE -I dt -I /tmp/dt-reference/dt tests/test_i18n.c dt/dt_i18n.c dt/dt_gfx.c dt/dt_fonts.c -o /tmp/test_i18n
           /tmp/test_i18n
