@@ -72,20 +72,11 @@ def decode_rows(data, dictionary):
     assert len(rows) == 14
     return rows
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--font", default="/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc")
-    ap.add_argument("--index", type=int, default=2)
-    ap.add_argument("--output", type=pathlib.Path, default=ROOT / "dt/dt_i18n_generated.h")
-    ap.add_argument("--keys-output", type=pathlib.Path, help="Optional C test-key header")
-    args = ap.parse_args()
-    font = ImageFont.truetype(args.font, 14, index=args.index)
-    if "CJK SC" not in font.getname()[0]:
-        raise SystemExit("Expected Noto Sans CJK SC (select the correct TTC index)")
-    entries, pool, chars, hashes, keys = [], bytearray(), set(), set(), set()
+def load_catalog(path):
+    chars, hashes, keys = set(), set(), set()
     translations = []
     key_by_hash = {}
-    for line in (ROOT / "dt/zh_CN.txt").read_text(encoding="utf-8").splitlines():
+    for line in path.read_text(encoding="utf-8").splitlines():
         if not line or line.startswith("#"):
             continue
         key, value = line.split("=>", 1)
@@ -102,6 +93,58 @@ def main():
         translations.append((h, len(raw), value))
     ordered = sorted(chars)
     assert len(ordered) <= 510 and all(ord(c) <= 0xffff for c in chars)
+    return translations, key_by_hash, ordered
+
+def build_glyph_data(font, ordered):
+    glyph_rows = []
+    for c in ordered:
+        # Rasterize outside the final cell first, so font overhangs are not
+        # clipped by the bitmap boundary. Fit the actual ink, not its metrics.
+        x0, y0, x1, y1 = font.getbbox(c)
+        ink = Image.new("L", (x1-x0+4, y1-y0+4))
+        ImageDraw.Draw(ink).text((2-x0, 2-y0), c, font=font, fill=255)
+        ink = ink.crop(ink.getbbox())
+        if ink.width > 14 or ink.height > 14:
+            ink.thumbnail((14, 14), Image.Resampling.BOX)
+        im = Image.new("L", (14, 14))
+        im.paste(ink, ((14-ink.width)//2, (14-ink.height)//2))
+        rows = [sum((im.getpixel((x,y)) >= 80) << (13-x) for x in range(14))
+                for y in range(14)]
+        if not any(rows):
+            raise ValueError(f"Empty glyph: {c}")
+        glyph_rows.append(rows)
+    counts = Counter(row for glyph in glyph_rows for row in glyph)
+    dictionary = sorted(counts, key=lambda row: (-counts[row], row))[:184]
+    row_ids = {row: i for i, row in enumerate(dictionary)}
+    packed, blocks = bytearray(), []
+    for i, rows in enumerate(glyph_rows):
+        if i % 8 == 0:
+            blocks.append(len(packed))
+        record = encode_rows(rows, row_ids)
+        assert decode_rows(record, dictionary) == rows
+        packed.append(len(record) + 1)  # record length includes this byte
+        packed.extend(record)
+    assert len(packed) < 65536
+    # Independently verify random access through block offsets and lengths.
+    for i, rows in enumerate(glyph_rows):
+        pos = blocks[i // 8]
+        for _ in range(i % 8):
+            pos += packed[pos]
+        assert decode_rows(packed[pos+1:pos+packed[pos]], dictionary) == rows
+    return dictionary, blocks, packed
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--font", default="/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc")
+    ap.add_argument("--index", type=int, default=2)
+    ap.add_argument("--output", type=pathlib.Path, default=ROOT / "dt/dt_i18n_generated.h")
+    ap.add_argument("--keys-output", type=pathlib.Path, help="Optional C test-key header")
+    args = ap.parse_args()
+    font = ImageFont.truetype(args.font, 14, index=args.index)
+    if "CJK SC" not in font.getname()[0]:
+        raise SystemExit("Expected Noto Sans CJK SC (select the correct TTC index)")
+    translations, key_by_hash, ordered = load_catalog(ROOT / "dt/zh_CN.txt")
+    entries, pool = [], bytearray()
     glyph_ids = {c: i for i,c in enumerate(ordered)}
     # Share exact strings and character-aligned suffixes. Offsets still point
     # at a NUL-terminated string; the MCU needs no string decompression.
@@ -139,41 +182,7 @@ def main():
     emit_array(lines, "uint8_t", "dt_zh_lengths", [n for _, n, _ in sorted_entries])
     emit_array(lines, "uint16_t", "dt_zh_offsets", [off for _, _, off in sorted_entries])
     emit_array(lines, "uint16_t", "dt_zh_codepoints", [ord(c) for c in ordered], 12)
-    glyph_rows = []
-    for c in ordered:
-        # Rasterize outside the final cell first, so font overhangs are not
-        # clipped by the bitmap boundary. Fit the actual ink, not its metrics.
-        x0, y0, x1, y1 = font.getbbox(c)
-        ink = Image.new("L", (x1-x0+4, y1-y0+4))
-        ImageDraw.Draw(ink).text((2-x0, 2-y0), c, font=font, fill=255)
-        ink = ink.crop(ink.getbbox())
-        if ink.width > 14 or ink.height > 14:
-            ink.thumbnail((14, 14), Image.Resampling.BOX)
-        im = Image.new("L", (14, 14))
-        im.paste(ink, ((14-ink.width)//2, (14-ink.height)//2))
-        rows = [sum((im.getpixel((x,y)) >= 80) << (13-x) for x in range(14))
-                for y in range(14)]
-        if not any(rows):
-            raise ValueError(f"Empty glyph: {c}")
-        glyph_rows.append(rows)
-    counts = Counter(row for glyph in glyph_rows for row in glyph)
-    dictionary = sorted(counts, key=lambda row: (-counts[row], row))[:184]
-    row_ids = {row: i for i, row in enumerate(dictionary)}
-    packed, blocks = bytearray(), []
-    for i, rows in enumerate(glyph_rows):
-        if i % 8 == 0:
-            blocks.append(len(packed))
-        record = encode_rows(rows, row_ids)
-        assert decode_rows(record, dictionary) == rows
-        packed.append(len(record) + 1)  # record length includes this byte
-        packed.extend(record)
-    assert len(packed) < 65536
-    # Independently verify random access through block offsets and lengths.
-    for i, rows in enumerate(glyph_rows):
-        pos = blocks[i // 8]
-        for _ in range(i % 8):
-            pos += packed[pos]
-        assert decode_rows(packed[pos+1:pos+packed[pos]], dictionary) == rows
+    dictionary, blocks, packed = build_glyph_data(font, ordered)
     emit_array(lines, "uint16_t", "dt_zh_row_dictionary", dictionary, 12)
     emit_array(lines, "uint16_t", "dt_zh_blocks", blocks, 12)
     emit_array(lines, "uint8_t", "dt_zh_packed", packed)
@@ -186,9 +195,9 @@ def main():
         keys.extend(["};", ""])
         args.keys_output.write_text("\n".join(keys), encoding="utf-8")
     glyph_size = len(packed) + 2 * (len(dictionary) + len(blocks))
-    print(f"{len(entries)} strings, {len(chars)} glyphs; "
+    print(f"{len(entries)} strings, {len(ordered)} glyphs; "
           f"{len(pool)} bytes pool, {glyph_size} bytes packed glyphs; "
-          f"{len(pool)+len(entries)*7+len(chars)*2+glyph_size} bytes catalog+glyphs")
+          f"{len(pool)+len(entries)*7+len(ordered)*2+glyph_size} bytes catalog+glyphs")
 
 if __name__ == "__main__":
     main()
