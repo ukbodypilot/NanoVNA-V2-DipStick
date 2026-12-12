@@ -299,14 +299,20 @@ static void host_zh_line(const char *text, int x, int y, int size, uint16_t colo
 	ili9341_set_foreground(color);
 	while (*s) {
 		uint16_t cp = dt_next_codepoint(&s);
-		const uint8_t *bits = cp > 255 ? dt_zh_glyph(cp) : nullptr;
-		if (bits) {
+		const uint8_t *packed = cp > 255 ? dt_zh_glyph(cp) : nullptr;
+		if (packed) {
+			// dt_zh_glyph returns an opaque compressed record, not a bitmap.
+			// Use the same decoder and pixel-center sampling as dt_gfx.c.
+			uint16_t rows[14];
+			dt_zh_rows(packed, rows);
 			ili9341_spi_wait_bulk();
-			for (int r = 0; r < size; r++)
+			for (int r = 0; r < size; r++) {
+				uint16_t row = rows[(2 * r + 1) * 14 / (2 * size)];
 				for (int c = 0; c < size; c++) {
-					int i = (r * 14 / size) * 14 + c * 14 / size;
-					ili9341_spi_buffer[r * size + c] = (bits[i / 8] & (0x80u >> (i & 7))) ? color : 0;
+					int sc = (2 * c + 1) * 14 / (2 * size);
+					ili9341_spi_buffer[r * size + c] = (row & (1u << (13 - sc))) ? color : 0;
 				}
+			}
 			ili9341_bulk(x, y, size, size);
 			x += size;
 		} else {

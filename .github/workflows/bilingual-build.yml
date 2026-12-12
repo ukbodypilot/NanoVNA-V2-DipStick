@@ -45,6 +45,17 @@ jobs:
           assert Path('screenshots/main-en.png').read_bytes() != Path('screenshots/main-zh.png').read_bytes()
           assert Path('screenshots/settings-en.png').read_bytes() != Path('screenshots/settings-zh.png').read_bytes()
           PY
+      - name: Exercise native DFU and all touch calibration prompts
+        run: |
+          python3 tools/emu/emu_dt.py binary.bin binary.elf native-screens 'NATIVE:en,NATIVE:zh'
+          python3 tests/check_native_screens.py /tmp/dt-reference/dt/dt_i18n_reference.h dt/zh_CN.txt native-screens
+      - name: Upload native screen screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-ui-screenshots
+          path: native-screens/
+          if-no-files-found: ignore
       - name: Upload emulator screenshots
         if: always()
         uses: actions/upload-artifact@v4
