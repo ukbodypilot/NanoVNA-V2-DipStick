@@ -15,15 +15,15 @@ const char *dt_translate(const char *s) {
     hash = (hash ^ *p) * 16777619u;
     ++len;
   }
-  unsigned lo = 0, hi = sizeof(dt_zh_strings) / sizeof(dt_zh_strings[0]);
+  unsigned lo = 0, hi = sizeof(dt_zh_hashes) / sizeof(dt_zh_hashes[0]);
   while (lo < hi) {
     unsigned mid = lo + (hi - lo) / 2;
-    if (dt_zh_strings[mid].hash < hash) lo = mid + 1;
+    if (dt_zh_hashes[mid] < hash) lo = mid + 1;
     else hi = mid;
   }
-  if (lo < sizeof(dt_zh_strings) / sizeof(dt_zh_strings[0]) &&
-      dt_zh_strings[lo].hash == hash && dt_zh_strings[lo].len == len)
-    return (const char *)dt_zh_pool + dt_zh_strings[lo].offset;
+  if (lo < sizeof(dt_zh_hashes) / sizeof(dt_zh_hashes[0]) &&
+      dt_zh_hashes[lo] == hash && dt_zh_lengths[lo] == len)
+    return (const char *)dt_zh_pool + dt_zh_offsets[lo];
   return s;
 }
 
@@ -53,6 +53,25 @@ const uint8_t *dt_zh_glyph(uint16_t cp) {
     if (dt_zh_codepoints[mid] < cp) lo = mid + 1;
     else hi = mid;
   }
-  return lo < sizeof(dt_zh_codepoints) / sizeof(dt_zh_codepoints[0]) &&
-         dt_zh_codepoints[lo] == cp ? dt_zh_bitmaps[lo] : NULL;
+  if (lo >= sizeof(dt_zh_codepoints) / sizeof(dt_zh_codepoints[0]) ||
+      dt_zh_codepoints[lo] != cp) return NULL;
+  const uint8_t *p = dt_zh_packed + dt_zh_blocks[lo / 8];
+  for (unsigned n = lo % 8; n; --n) p += *p;
+  return p + 1;
+}
+
+// Decode just one glyph into 28 bytes of caller-owned scratch storage.
+void dt_zh_rows(const uint8_t *p, uint16_t rows[14]) {
+  unsigned i = 0;
+  while (i < 14) {
+    unsigned tag = *p++;
+    if (tag < 64) {
+      rows[i++] = (uint16_t)((tag << 8) | *p++);
+    } else if (tag < 248) {
+      rows[i++] = dt_zh_row_dictionary[tag - 64];
+    } else {
+      uint16_t row = rows[i - 1];
+      for (unsigned n = tag - 247; n; --n) rows[i++] = row;
+    }
+  }
 }

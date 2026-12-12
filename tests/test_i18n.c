@@ -4,6 +4,12 @@
 #include <string.h>
 #include "dt_i18n.h"
 #include "dt_gfx.h"
+#ifdef DT_I18N_BASELINE
+#include "dt_i18n_reference.h"
+#include "dt_i18n_test_keys.h"
+#endif
+
+_Static_assert(sizeof(dt_glyph_t) == 7, "glyph metrics must have no padding");
 
 static uint32_t pixels;
 static void flush(int y, int h, const uint16_t *buf) {
@@ -37,11 +43,12 @@ static void check_small_glyphs(const char *key, unsigned count, uint16_t *buffer
             assert(*p);
             const uint8_t *bits = dt_zh_glyph(dt_next_codepoint(&p));
             assert(bits);
+            uint16_t rows[14];
+            dt_zh_rows(bits, rows);
             unsigned ink = 0;
             for (int y = 0; y < 14; y++) {
                 for (int c = 0; c < 14; c++) {
-                    int i = y * 14 + c;
-                    int set = !!(bits[i / 8] & (0x80u >> (i % 8)));
+                    int set = !!(rows[y] & (1u << (13-c)));
                     assert(frame[y * DT_DW + x + c] == (set ? fg : bg));
                     ink += set;
                 }
@@ -57,6 +64,38 @@ static void check_small_glyphs(const char *key, unsigned count, uint16_t *buffer
     }
 }
 
+#ifdef DT_I18N_BASELINE
+static void check_baseline(void) {
+    assert(sizeof(dt_zh_codepoints)/sizeof(dt_zh_codepoints[0]) == 415);
+    assert(sizeof(dt_test_keys)/sizeof(dt_test_keys[0]) == 326);
+    for (unsigned i = 0; i < 415; ++i) {
+        const uint8_t *packed = dt_zh_glyph(dt_zh_codepoints[i]);
+        assert(packed);
+        uint16_t rows[14];
+        dt_zh_rows(packed, rows);
+        for (unsigned y = 0; y < 14; ++y) {
+            unsigned expected = 0;
+            for (unsigned x = 0; x < 14; ++x) {
+                unsigned bit = y * 14 + x;
+                expected = (expected << 1) |
+                    !!(dt_zh_bitmaps[i][bit / 8] & (0x80u >> (bit % 8)));
+            }
+            assert(rows[y] == expected);
+        }
+    }
+    assert(!dt_zh_glyph(0xffff));
+    for (unsigned i = 0; i < 326; ++i) {
+        assert(strlen(dt_test_keys[i]) == dt_zh_strings[i].len);
+        uint32_t hash = 2166136261u;
+        for (const unsigned char *p = (const unsigned char *)dt_test_keys[i]; *p; ++p)
+            hash = (hash ^ *p) * 16777619u;
+        assert(hash == dt_zh_strings[i].hash);
+        assert(!strcmp(dt_translate(dt_test_keys[i]),
+                       (const char *)dt_zh_pool + dt_zh_strings[i].offset));
+    }
+}
+#endif
+
 int main(void) {
     static uint32_t memory[4096];
     static uint16_t buffer[DT_DW*8];
@@ -64,6 +103,9 @@ int main(void) {
     dt_lang_set(false);
     assert(!strcmp(dt_translate(key), key));
     dt_lang_set(true);
+#ifdef DT_I18N_BASELINE
+    check_baseline();
+#endif
     const char *s = dt_translate(key);
     assert(strcmp(s,key));
     assert(!strcmp(dt_translate("123.45 MHz"),"123.45 MHz"));

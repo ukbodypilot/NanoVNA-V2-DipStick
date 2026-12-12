@@ -286,20 +286,18 @@ static void draw_glyph(int gx, int gy, const dt_font_t *f, const dt_glyph_t *g, 
   }
 }
 
-static inline int zh_ink(const uint8_t *bits, int row, int col) {
-  int i = row * 14 + col;
-  return (bits[i / 8] & (0x80u >> (i & 7))) != 0;
-}
-
 static void draw_zh(int x, int y, int n, const uint8_t *bits, dt_color_t color) {
   int r0 = band_y > y ? band_y - y : 0;
   int r1 = band_y + band_h < y + n ? band_y + band_h - y : n;
+  if (r0 >= r1) return;
+  uint16_t rows[14];
+  dt_zh_rows(bits, rows);
   for (int r = r0; r < r1; r++) {
     // At the native size these coordinates map exactly one to one.
     int sr = (2 * r + 1) * 14 / (2 * n);
     for (int c = 0; c < n; c++) {
       int sc = (2 * c + 1) * 14 / (2 * n);
-      if (zh_ink(bits, sr, sc)) put(x + c, y + r, color);
+      if (rows[sr] & (1u << (13 - sc))) put(x + c, y + r, color);
     }
   }
 }
