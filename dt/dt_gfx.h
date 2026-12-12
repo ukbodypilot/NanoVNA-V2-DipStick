@@ -55,6 +55,9 @@ void dt_bits(int x, int y, const uint8_t *bits, int n, int stride, int scale, dt
 // Text: y is the top of the font's line box; x is the anchor for the alignment
 void dt_text(int x, int y, const dt_font_t *f, dt_color_t c, int align, const char *s);
 int  dt_text_width(const dt_font_t *f, const char *s);
+// Already localized text (e.g. a wrapped UTF-8 line).
+int dt_text_width_raw(const dt_font_t *f, const char *s);
+void dt_text_raw(int x, int y, const dt_font_t *f, dt_color_t c, int align, const char *s);
 // Copy a string into the frame's text pool (for strings built on the stack)
 const char *dt_strdup(const char *s);
 

@@ -170,3 +170,7 @@ License: GPL-2+
  License version 2 can be found in the file
  /usr/share/common-licenses/GPL-2'.
 ```
+
+## Noto Sans CJK SC subset
+
+The generated 14×14 Chinese glyphs are derived from Noto Sans CJK SC, Copyright 2014–2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'. Noto CJK is distributed under the SIL Open Font License 1.1. See https://github.com/notofonts/noto-cjk/blob/main/Sans/LICENSE and the OFL text above. The generated bitmaps are a modified subset, not a redistribution of the original font file.

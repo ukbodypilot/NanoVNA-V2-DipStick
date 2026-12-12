@@ -4,6 +4,7 @@
  */
 #include <string.h>
 #include "dt_gfx.h"
+#include "dt_i18n.h"
 
 #define DT_MAX_PRIMS   150
 #define DT_MAX_POINTS  1200                     // Smith chart: grid circles plus a 101-point trace
@@ -156,21 +157,38 @@ static const dt_glyph_t *glyph(const dt_font_t *f, uint8_t ch) {
   return &f->g[ch - f->first];
 }
 
+// One small bitmap subset, scaled to fit the existing font line boxes.
+static int zh_size(const dt_font_t *f) {
+  // The 15-pixel small line fits the native 14-pixel CJK bitmap.
+  // Do not downsample: gray edge pixels blur fine strokes on the SAA-2N LCD.
+  return f->height <= 17 ? 14 : f->height <= 25 ? 19 : 26;
+}
 static int text_width_px(const dt_font_t *f, const char *s) {
   int w = 0;
-  for (; *s; s++) {
-    const dt_glyph_t *g = glyph(f, (uint8_t)*s);
-    if (g) w += g->adv;
+  if (!s) return 0;
+  while (*s) {
+    uint16_t cp = dt_next_codepoint(&s);
+    if (cp > 255 && dt_zh_glyph(cp)) w += zh_size(f);
+    else {
+      const dt_glyph_t *g = glyph(f, cp > 255 ? '?' : (uint8_t)cp);
+      if (g) w += g->adv;
+    }
   }
   return w;
 }
 
 // In layout pixels, rounded up, so anything laid out beside the text clears it
-int dt_text_width(const dt_font_t *f, const char *s) {
+int dt_text_width_raw(const dt_font_t *f, const char *s) {
   return (text_width_px(f, s) * 2 + DT_SCALE2 - 1) / DT_SCALE2;
 }
-
+int dt_text_width(const dt_font_t *f, const char *s) {
+  return dt_text_width_raw(f, dt_translate(s));
+}
 void dt_text(int x, int y, const dt_font_t *f, dt_color_t c, int align, const char *s) {
+  dt_text_raw(x, y, f, c, align, dt_translate(s));
+}
+
+void dt_text_raw(int x, int y, const dt_font_t *f, dt_color_t c, int align, const char *s) {
   if (!s || !*s) return;
   int w = text_width_px(f, s);
   x = DT_PX(x);
@@ -235,6 +253,14 @@ static void draw_glyph(int gx, int gy, const dt_font_t *f, const dt_glyph_t *g, 
   if (r1 > h) r1 = h;
   if (r0 >= r1) return;
   const uint8_t *d = f->bits + g->off;
+  if (f->rle == 2) { // packed one-bit Latin bitmap
+    for (int r = r0; r < r1; r++)
+      for (int col = 0; col < w; col++) {
+        int i = r * w + col;
+        if (d[i >> 3] & (0x80u >> (i & 7))) put(gx + col, gy + r, c);
+      }
+    return;
+  }
   if (!f->rle) {
     for (int r = r0; r < r1; r++)
       for (int col = 0; col < w; col++) {
@@ -260,13 +286,40 @@ static void draw_glyph(int gx, int gy, const dt_font_t *f, const dt_glyph_t *g, 
   }
 }
 
+static inline int zh_ink(const uint8_t *bits, int row, int col) {
+  int i = row * 14 + col;
+  return (bits[i / 8] & (0x80u >> (i & 7))) != 0;
+}
+
+static void draw_zh(int x, int y, int n, const uint8_t *bits, dt_color_t color) {
+  int r0 = band_y > y ? band_y - y : 0;
+  int r1 = band_y + band_h < y + n ? band_y + band_h - y : n;
+  for (int r = r0; r < r1; r++) {
+    // At the native size these coordinates map exactly one to one.
+    int sr = (2 * r + 1) * 14 / (2 * n);
+    for (int c = 0; c < n; c++) {
+      int sc = (2 * c + 1) * 14 / (2 * n);
+      if (zh_ink(bits, sr, sc)) put(x + c, y + r, color);
+    }
+  }
+}
 static void draw_text(const dt_prim_t *p) {
   int x = p->x;
-  for (const char *s = p->u.t.s; *s; s++) {
-    const dt_glyph_t *g = glyph(p->u.t.f, (uint8_t)*s);
-    if (!g) continue;
-    draw_glyph(x + g->xo, p->y + g->yo, p->u.t.f, g, p->c);
-    x += g->adv;
+  const dt_font_t *f = p->u.t.f;
+  const char *s = p->u.t.s;
+  while (*s) {
+    uint16_t cp = dt_next_codepoint(&s);
+    const uint8_t *bits = cp > 255 ? dt_zh_glyph(cp) : NULL;
+    if (bits) {
+      int n = zh_size(f);
+      draw_zh(x, p->y + (f->height - n) / 2, n, bits, p->c);
+      x += n;
+    } else {
+      const dt_glyph_t *g = glyph(f, cp > 255 ? '?' : (uint8_t)cp);
+      if (!g) continue;
+      draw_glyph(x + g->xo, p->y + g->yo, f, g, p->c);
+      x += g->adv;
+    }
   }
 }
 

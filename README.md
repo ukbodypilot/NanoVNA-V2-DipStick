@@ -190,3 +190,11 @@ Not affiliated with HamRadioDude, the NanoVNA V2 project, Zeenko or any
 analyzer maker. "SAA-2N" is Zeenko's product name, used only to say which
 hardware this runs on. The NanoVNA puts out a very low-power signal and is not
 for measuring transmitter power: never connect it to a transmitter.
+
+## English / 简体中文 (Improved fork)
+
+In Settings > Language, press CHANGE (or the jog) to switch languages immediately. The selected language is saved in the existing configuration without changing the flash layout. English remains the default for an existing upstream configuration. Technical units, model names and radio-mode abbreviations are unchanged.
+
+在“设置 → 语言”按“更改”或拨杆中键，即可切换英语/简体中文，重启后保持所选语言。测量和校准逻辑不变。应用 Flash 仍为 176 KiB；为容纳中文字模，普通拉丁文本改用紧凑单色字模，保留大数字和星级的抗锯齿。
+
+Bilingual build prerequisites (Debian/Ubuntu): `sudo apt install python3-pil fonts-noto-cjk` in addition to the existing toolchain. `./build-saa2n.sh` generates the Chinese glyph subset automatically; custom TTC path/index can be supplied with `ZH_FONT` and `ZH_FONT_INDEX`. The stock build is unchanged. The Windows/Linux flashing procedure is unchanged.
