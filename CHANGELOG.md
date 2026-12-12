@@ -4,6 +4,12 @@ Versions are `V2-x.y`, each based on a DipStick release (DT-x.yz). DipStick's
 own changes are in
 [its changelog](https://github.com/HamRadioDude/NanoVNA-DipStick/blob/main/CHANGELOG-DT.md).
 
+## Unreleased
+
+- `build-saa2n.sh` works from a fresh clone. It failed before on a missing
+  generated header (`libopencm3/stm32/f1/nvic.h`). The firmware is unchanged:
+  the build is identical to V2-0.6.
+
 ## V2-0.6
 
 A new touch calibration, after reports that touch stayed off on some SAA-2N

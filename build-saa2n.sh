@@ -15,6 +15,10 @@ else
   FLAGS="$COMMON -DSAVEAREA_MAX=5 -DSAVEAREA_BYTES_CFG=12288 -DAPP_FLASH_END=0x08030000"; DT=1
 fi
 # libopencm3: its top Makefile mis-quotes SRCLIBDIR under make 4.4, build it directly
+# The gd32 headers include the stm32/f1 interrupt list, which is generated and
+# not built for this target: a fresh clone fails without it.
+[ -f libopencm3/include/libopencm3/stm32/f1/nvic.h ] || \
+  make -C libopencm3 include/libopencm3/stm32/f1/irq.json.genhdr
 for t in gd32/f3_nofpu; do
   [ -f libopencm3/lib/libopencm3_gd32f3_nofpu.a ] || make -C libopencm3 SRCLIBDIR="$PWD/libopencm3/lib" TARGETS="$t"
 done
