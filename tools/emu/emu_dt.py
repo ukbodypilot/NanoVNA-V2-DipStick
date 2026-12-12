@@ -176,6 +176,7 @@ def raw_for(lx, ly):                    # inverse of read_touch, with the defaul
 
 dt_cfg_address = call('dt_config')
 call('dt_ui_start')
+call('dt_ui_draw', 0)  # startup schedules, rather than immediately paints, the main menu
 for step in script.split(','):
     if step.startswith('ASSERT_LANG:'):
         expected = int(step.split(':')[1])
@@ -194,6 +195,7 @@ for step in script.split(','):
         uc.mem_write(dt_cfg_address, bytes(5))
         uc.mem_write(dt_cfg_address, state['saved_dt'])
         call('dt_ui_start')
+        call('dt_ui_draw', 0)
     elif step.startswith('SHOT:'): shot(step[5:])
     elif step == 'SWEEP': call('dt_ui_draw', 1)
     elif step.startswith(('T:', 'P:')):
