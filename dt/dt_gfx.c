@@ -291,7 +291,8 @@ static void draw_zh(int x, int y, int n, const uint8_t *bits, dt_color_t color) 
     int sr = r * 14 / n;
     for (int c = 0; c < n; c++) {
       int sc = c * 14 / n;
-      if (bits[sr * 2 + sc / 8] & (0x80u >> (sc & 7))) put(x + c, y + r, color);
+      int i = sr * 14 + sc;
+      if (bits[i / 8] & (0x80u >> (i & 7))) put(x + c, y + r, color);
     }
   }
 }

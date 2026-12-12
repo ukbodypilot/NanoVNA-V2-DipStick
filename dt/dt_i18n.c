@@ -29,6 +29,7 @@ const char *dt_translate(const char *s) {
 
 unsigned dt_char_bytes(const char *s) {
   const unsigned char *p = (const unsigned char *)s;
+  if ((*p == 0x85 || *p == 0x86) && p[1]) return 2;
   if (*p >= 0xe0 && *p <= 0xef && (p[1] & 0xc0) == 0x80 &&
       (p[2] & 0xc0) == 0x80) return 3;
   return *p ? 1 : 0;
@@ -36,7 +37,11 @@ unsigned dt_char_bytes(const char *s) {
 uint16_t dt_next_codepoint(const char **s) {
   const unsigned char *p = (const unsigned char *)*s;
   unsigned n = dt_char_bytes(*s);
-  uint16_t cp = n == 3 ? ((p[0] & 15u) << 12) | ((p[1] & 63u) << 6) | (p[2] & 63u) : *p;
+  uint16_t cp;
+  if (n == 2) {
+    unsigned i = (p[0] - 0x85u) * 255u + p[1] - 1u;
+    cp = i < sizeof(dt_zh_codepoints) / sizeof(dt_zh_codepoints[0]) ? dt_zh_codepoints[i] : '?';
+  } else cp = n == 3 ? ((p[0] & 15u) << 12) | ((p[1] & 63u) << 6) | (p[2] & 63u) : *p;
   *s += n;
   return cp;
 }

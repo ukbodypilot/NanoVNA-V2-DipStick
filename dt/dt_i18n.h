@@ -1,4 +1,4 @@
-/* Display-only localization. Legacy bytes 0x80..0x84 remain single-byte glyphs. */
+/* Display-only localization. Legacy bytes 0x80..0x84 remain single-byte glyphs; 0x85/86 prefix the generated CJK subset. */
 #pragma once
 #include <stdint.h>
 #include <stdbool.h>

@@ -76,6 +76,7 @@ include $(OPENCM3_DIR)/mk/gcc-config.mk
 
 LDSCRIPT=./gd32f303cc_with_bootloader_plus4.ld
 
+.DEFAULT_GOAL := all
 .PHONY: dist-clean clean all
 
 ifeq ($(DT),1)

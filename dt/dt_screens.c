@@ -207,7 +207,7 @@ static int wrap_fit(const dt_font_t *f, int w, const char *s, char line[64]) {
     line[n] = 0;
     if (dt_text_width_raw(f, line) > w) break;
     fit = n;
-    if (k == 3) last_break = n;
+    if (k > 1) last_break = n;
   }
   if (!fit) return (int)dt_char_bytes(s);
   if (s[fit] && last_break > 0 && last_break <= fit) return last_break;
@@ -362,7 +362,7 @@ static int graph_y(float swr) {
 }
 
 static void build_check(const dt_model_t *m) {
-  char b1[24], b2[24];
+  char b1[40], b2[40];
   // Hero row: big SWR
   int y = DT_STATUS_H, h = 100;
   highlight(y, h, T->accent);
@@ -620,7 +620,7 @@ static void port_arrow(void) {
 #endif
 
 static void cal_header(const dt_model_t *m, int y, const char *right) {
-  char b[48], *p;
+  char b[64], *p;
   dt_hline(0, y, DT_W, 1, T->border);
   p = cat(b, dt_translate("CALIBRATE " MDOT " "));
   p = cat(p, dt_translate(m->cal_name ? m->cal_name : ""));
@@ -698,7 +698,7 @@ static void build_cal_step(const dt_model_t *m) {
 }
 
 static void build_cal_done(const dt_model_t *m) {
-  char b[48], *p;
+  char b[64], *p;
   status_bar(m);
   if (m->cal_save_bad) {                      // flash did not hold it: say so plainly
     dt_frame(18, 40, 48, 48, 3, T->warn);
@@ -1113,7 +1113,7 @@ static void build_vf(const dt_model_t *m) {
 
 static void build_cable(const dt_model_t *m) {
   if (m->vf_edit) { build_vf(m); return; }
-  char b1[32], b2[24];
+  char b1[32], b2[40];
   int y = DT_STATUS_H, h = DT_CABLE_LEN_H;
   bool ok = (m->cab_flags & 0x01) && !(m->cab_flags & 0x04) && !m->cab_busy;   // valid, not loaded
   bool alias = m->cab_flags & 0x08, shorted = m->cab_flags & 0x02;

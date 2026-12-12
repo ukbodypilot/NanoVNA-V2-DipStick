@@ -5,7 +5,8 @@
 #include <stdint.h>
 
 typedef struct { uint16_t off; uint8_t w, h; int8_t xo, yo; uint8_t adv; } dt_glyph_t;
-typedef struct { const dt_glyph_t *g; const uint8_t *bits; uint8_t first, last, height, ascent, rle; } dt_font_t;
+typedef struct { const dt_glyph_t *g; const uint8_t *bits; uint8_t first, last, height, ascent, rle; // 0: alpha4, 1: RLE alpha4, 2: packed 1-bit
+ } dt_font_t;
 
 extern const dt_font_t dt_font_huge;   // 700 70px, line 88
 extern const dt_font_t dt_font_title;   // 700 28px, line 36
