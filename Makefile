@@ -34,7 +34,7 @@ OBJS += $(BOARDNAME)/board.o \
 
 # DipStick UI (SAA-2N build, see build-saa2n.sh): DT=1
 ifeq ($(DT),1)
-OBJS += dt/dt_gfx.o dt/dt_fonts.o dt/dt_screens.o dt/dt_core.o dt/dt_host.o dt/dt_v2stubs.o
+OBJS += dt/dt_gfx.o dt/dt_fonts.o dt/dt_i18n.o dt/dt_screens.o dt/dt_core.o dt/dt_host.o dt/dt_v2stubs.o
 CPPFLAGS += -DDT_V2 -DDT_HOST_PORT_ARROW -Idt
 # DipStick replaces the stock UI and graph: leave them out (dt_v2stubs.cpp)
 OBJS := $(filter-out ui.o plot.o,$(OBJS))
@@ -77,6 +77,15 @@ include $(OPENCM3_DIR)/mk/gcc-config.mk
 LDSCRIPT=./gd32f303cc_with_bootloader_plus4.ld
 
 .PHONY: dist-clean clean all
+
+ifeq ($(DT),1)
+PYTHON ?= python3
+ZH_FONT ?= /usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc
+ZH_FONT_INDEX ?= 2
+dt/dt_i18n_generated.h: dt/zh_CN.txt tools/gen_zh_font.py
+	$(PYTHON) tools/gen_zh_font.py --font "$(ZH_FONT)" --index "$(ZH_FONT_INDEX)" --output $@
+dt/dt_i18n.o: dt/dt_i18n_generated.h
+endif
 
 all: $(OPENCM3_LIB) binary.elf binary.hex binary.bin
 

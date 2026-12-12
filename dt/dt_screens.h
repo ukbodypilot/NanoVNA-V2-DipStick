@@ -42,7 +42,7 @@ enum { DT_CHART_SWR = 0, DT_CHART_SMITH, DT_CHART_RX, DT_CHART_COUNT };
 #define DTM_OPEN       0x40
 #define DTM_VALID      0x80
 
-#define DT_LIST_MAX   12
+#define DT_LIST_MAX   13  // V2 language row plus unused platform settings
 extern uint8_t dt_help_clipped;      // set by the last help page drawn if any of its text did not make it
 #define DT_COAX_LIST_MAX 12          // Cable Check selector: one row per coax type
 // Glyphs outside ASCII in the DipStick fonts
