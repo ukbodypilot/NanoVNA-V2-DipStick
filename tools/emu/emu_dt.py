@@ -180,7 +180,8 @@ for step in script.split(','):
     if step.startswith('ASSERT_LANG:'):
         expected = int(step.split(':')[1])
         assert call('dt_lang_zh') == expected, (step, 'language mismatch')
-        assert not call('dt_gfx_overflow'), (step, 'display list overflow')
+        # The accessor is dead-stripped in release firmware; inspect the actual renderer state.
+        assert struct.unpack('<i', uc.mem_read(S('overflow'), 4))[0] == 0, (step, 'display list overflow')
         print(step, 'passed')
     elif step.startswith('ASSERT_SAVED:'):
         expected = 0x5a if int(step.split(':')[1]) else 0
