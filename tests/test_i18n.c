@@ -90,8 +90,10 @@ static void check_baseline(void) {
         for (const unsigned char *p = (const unsigned char *)dt_test_keys[i]; *p; ++p)
             hash = (hash ^ *p) * 16777619u;
         assert(hash == dt_zh_strings[i].hash);
-        assert(!strcmp(dt_translate(dt_test_keys[i]),
-                       (const char *)dt_zh_pool + dt_zh_strings[i].offset));
+        // Calibration range names retain the original English HF ALL label.
+        const char *expected = !strcmp(dt_test_keys[i], "HF ALL") ? "HF ALL" :
+            (const char *)dt_zh_pool + dt_zh_strings[i].offset;
+        assert(!strcmp(dt_translate(dt_test_keys[i]), expected));
     }
 }
 #endif
@@ -109,6 +111,8 @@ int main(void) {
     const char *s = dt_translate(key);
     assert(strcmp(s,key));
     assert(!strcmp(dt_translate("123.45 MHz"),"123.45 MHz"));
+    assert(!strcmp(dt_translate("HF ALL"), "HF ALL"));
+    assert(strcmp(dt_translate("HF all bands"), "HF all bands"));
     assert(dt_char_bytes(s)==2);
     const char *p=s;
     unsigned n=0;
