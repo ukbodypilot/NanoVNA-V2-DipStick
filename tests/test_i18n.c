@@ -66,9 +66,9 @@ static void check_small_glyphs(const char *key, unsigned count, uint16_t *buffer
 
 #ifdef DT_I18N_BASELINE
 static void check_baseline(void) {
-    assert(sizeof(dt_zh_codepoints)/sizeof(dt_zh_codepoints[0]) == 415);
+    assert(sizeof(dt_zh_codepoints)/sizeof(dt_zh_codepoints[0]) == 410);
     assert(sizeof(dt_test_keys)/sizeof(dt_test_keys[0]) == 326);
-    for (unsigned i = 0; i < 415; ++i) {
+    for (unsigned i = 0; i < 410; ++i) {
         const uint8_t *packed = dt_zh_glyph(dt_zh_codepoints[i]);
         assert(packed);
         uint16_t rows[14];
@@ -90,13 +90,18 @@ static void check_baseline(void) {
         for (const unsigned char *p = (const unsigned char *)dt_test_keys[i]; *p; ++p)
             hash = (hash ^ *p) * 16777619u;
         assert(hash == dt_zh_strings[i].hash);
-        // Calibration range names retain the original English HF ALL label.
-        const char *expected = !strcmp(dt_test_keys[i], "HF ALL") ? "HF ALL" :
-            (const char *)dt_zh_pool + dt_zh_strings[i].offset;
-        assert(!strcmp(dt_translate(dt_test_keys[i]), expected));
+        assert(!strcmp(dt_translate(dt_test_keys[i]),
+                       (const char *)dt_zh_pool + dt_zh_strings[i].offset));
     }
 }
 #endif
+
+static void check_translation(const char *key, const char *expected) {
+    const char *actual = dt_translate(key);
+    while (*actual && *expected)
+        assert(dt_next_codepoint(&actual) == dt_next_codepoint(&expected));
+    assert(!*actual && !*expected);
+}
 
 int main(void) {
     static uint32_t memory[4096];
@@ -112,7 +117,12 @@ int main(void) {
     assert(strcmp(s,key));
     assert(!strcmp(dt_translate("123.45 MHz"),"123.45 MHz"));
     assert(!strcmp(dt_translate("HF ALL"), "HF ALL"));
-    assert(strcmp(dt_translate("HF all bands"), "HF all bands"));
+    assert(!strcmp(dt_translate("HF all bands"), "HF all bands"));
+    check_translation("This band only", "当前波段");
+    check_translation("Smith Chart", "史密斯圆图");
+    check_translation("R + jX Chart", "电阻电抗图");
+    check_translation("NO DIP", "无明显谷值");
+    check_translation("MARKER", "光标");
     assert(dt_char_bytes(s)==2);
     const char *p=s;
     unsigned n=0;

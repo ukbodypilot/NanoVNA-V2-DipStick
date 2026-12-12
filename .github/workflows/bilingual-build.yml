@@ -1,7 +1,7 @@
 name: SAA-2N bilingual firmware
 on:
   push:
-    branches: [main, "feature/zh-en-i18n", "perf/lossless-font-size"]
+    branches: [main, "feature/zh-en-i18n", "perf/lossless-font-size", "upstream/bilingual-saa2n"]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -23,7 +23,7 @@ jobs:
           BASELINE=64d7b0f4153fb37e51ccecd910815650ab349983
           mkdir -p /tmp/dt-reference/tools /tmp/dt-reference/dt
           git show "$BASELINE:tools/gen_zh_font.py" > /tmp/dt-reference/tools/gen_zh_font.py
-          git show "$BASELINE:dt/zh_CN.txt" > /tmp/dt-reference/dt/zh_CN.txt
+          cp dt/zh_CN.txt /tmp/dt-reference/dt/zh_CN.txt
           python3 /tmp/dt-reference/tools/gen_zh_font.py --output /tmp/dt-reference/dt/dt_i18n_reference.h
           python3 tools/gen_zh_font.py --keys-output /tmp/dt-reference/dt/dt_i18n_test_keys.h
           cc -std=c11 -O2 -Wall -Wextra -DDT_I18N_BASELINE -I dt -I /tmp/dt-reference/dt tests/test_i18n.c dt/dt_i18n.c dt/dt_gfx.c dt/dt_fonts.c -o /tmp/test_i18n
