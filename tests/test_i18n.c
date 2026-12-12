@@ -18,50 +18,43 @@ static void capture(int y, int h, const uint16_t *buf) {
     memcpy(frame + y * DT_DW, buf, h * DT_DW * sizeof(*buf));
 }
 
-static void check_small_glyphs(const char *s, uint16_t *buffer) {
-    assert(dt_text_width_raw(&dt_font_small, s) == 4 * 12);
-    dt_gfx_begin(0);
-    dt_text_raw(0, 0, &dt_font_small, 0xffff, DT_LEFT, s);
-    dt_gfx_render(0, 15, buffer, DT_DW * 8, capture);
-    memcpy(reference, frame, sizeof(frame));
-    dt_gfx_render(0, 15, buffer, DT_DW, capture);
-    assert(!memcmp(frame, reference, sizeof(frame)));
-    unsigned restored = 0;
-    int x = 0;
-    while (*s) {
-        const uint8_t *bits = dt_zh_glyph(dt_next_codepoint(&s));
-        assert(bits);
-        for (int y = 0; y < 12; y++) {
-            for (int c = 0; c < 12; c++) {
-                int coverage = 0;
-                // Independent reference: intersect every source cell with
-                // this destination cell, including cells nearest-neighbor skips.
-                for (int r = 0; r < 14; r++) {
-                    int wy = (14*(y+1) < 12*(r+1) ? 14*(y+1) : 12*(r+1))
-                           - (14*y > 12*r ? 14*y : 12*r);
-                    if (wy <= 0) continue;
-                    for (int k = 0; k < 14; k++) {
-                        int wx = (14*(c+1) < 12*(k+1) ? 14*(c+1) : 12*(k+1))
-                               - (14*c > 12*k ? 14*c : 12*k);
-                        int i = r*14+k;
-                        if (wx > 0 && (bits[i/8] & (0x80u >> (i%8))))
-                            coverage += wx*wy;
-                    }
+static void check_small_glyphs(const char *key, unsigned count, uint16_t *buffer) {
+    const char *s = dt_translate(key);
+    assert(dt_text_width_raw(&dt_font_small, s) == (int)count * 14);
+    assert(dt_text_width(&dt_font_smallb, key) == (int)count * 14);
+    // Exercise black-on-white (Day) and white-on-black themes, normal
+    // and bold small fonts, with both one-row and multi-row LCD strips.
+    for (int day = 0; day <= 1; day++) {
+        uint16_t fg = day ? 0 : 0xffff, bg = day ? 0xffff : 0;
+        dt_gfx_begin(bg);
+        dt_text_raw(0, 0, day ? &dt_font_small : &dt_font_smallb, fg, DT_LEFT, s);
+        dt_gfx_render(0, 15, buffer, DT_DW * 8, capture);
+        memcpy(reference, frame, sizeof(frame));
+        dt_gfx_render(0, 15, buffer, DT_DW, capture);
+        assert(!memcmp(frame, reference, sizeof(frame)));
+        const char *p = s;
+        for (unsigned x = 0; x < count * 14; x += 14) {
+            assert(*p);
+            const uint8_t *bits = dt_zh_glyph(dt_next_codepoint(&p));
+            assert(bits);
+            unsigned ink = 0;
+            for (int y = 0; y < 14; y++) {
+                for (int c = 0; c < 14; c++) {
+                    int i = y * 14 + c;
+                    int set = !!(bits[i / 8] & (0x80u >> (i % 8)));
+                    assert(frame[y * DT_DW + x + c] == (set ? fg : bg));
+                    ink += set;
                 }
-                int alpha = (coverage*20+98)/196;
-                if (alpha > 15) alpha = 15;
-                unsigned rb = (31*alpha+7)/15, g = (63*alpha+7)/15;
-                uint16_t rgb = (uint16_t)((rb<<11)|(g<<5)|rb);
-                uint16_t expected = (uint16_t)((rgb>>8)|(rgb<<8));
-                assert(frame[(y+1)*DT_DW+x+c] == expected);
-                int old = (y*14/12)*14+c*14/12;
-                if (expected && !(bits[old/8] & (0x80u >> (old%8)))) restored++;
             }
+            assert(ink > 0 && ink < 196);
         }
-        x += 12;
+        assert(!*p);
+        for (int y = 0; y < 15; y++)
+            for (unsigned x = 0; x < DT_DW; x++)
+                if (y == 14 || x >= count * 14)
+                    assert(frame[y * DT_DW + x] == bg);
+        assert(!dt_gfx_overflow());
     }
-    assert(restored > 0);
-    assert(!dt_gfx_overflow());
 }
 
 int main(void) {
@@ -91,7 +84,9 @@ int main(void) {
     dt_text(20,20,&dt_font_big,0xffff,DT_LEFT,key);
     dt_gfx_render(0,60,buffer,sizeof(buffer)/sizeof(buffer[0]),flush);
     assert(pixels>0 && !dt_gfx_overflow());
-    check_small_glyphs(s, buffer);
+    check_small_glyphs("Antenna Check", 4, buffer);
+    check_small_glyphs("DAY", 2, buffer);
+    check_small_glyphs("one freq", 2, buffer);
     dt_lang_set(false);
     assert(!strcmp(dt_translate(key),key));
     return 0;
