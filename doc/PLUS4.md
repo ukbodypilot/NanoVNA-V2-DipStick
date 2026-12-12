@@ -6,6 +6,10 @@
 > firmware back afterwards. It is not for the SAA-2N or other V2 boards: use
 > the [normal release](https://github.com/ukbodypilot/NanoVNA-V2-DipStick/releases/latest).
 
+**The small print:** we don't have the hardware, so we can't rule anything out. Flashing this could cause the device to detonate, melt your face off and destroy everything within 100 m. In extreme cases it might open a wormhole in space, through which an invading alien armada could materialize and end our civilization with a single blast ray shot. If that happens, please include the firmware version and a photo in your report. 👽
+
+*(The small print is a joke. The part about it never having run on a real unit is not.)*
+
 ## Before you flash
 
 - Download NanoRFE's own firmware for your unit from
