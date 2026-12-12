@@ -76,14 +76,21 @@ def main():
     lines.extend("  " + ",".join(f"0x{ord(c):04x}" for c in ordered[i:i+12]) + "," for i in range(0,len(ordered),12))
     lines += ["};", "static const uint8_t dt_zh_bitmaps[][25] = {"]
     for c in ordered:
-        im = Image.new("L", (14,14))
-        x0,y0,x1,y1 = font.getbbox(c)
-        ImageDraw.Draw(im).text(((14-(x1-x0))//2-x0,(14-(y1-y0))//2-y0), c, font=font, fill=255)
+        # Rasterize outside the final cell first, so font overhangs are not
+        # clipped by the bitmap boundary. Fit the actual ink, not its metrics.
+        x0, y0, x1, y1 = font.getbbox(c)
+        ink = Image.new("L", (x1-x0+4, y1-y0+4))
+        ImageDraw.Draw(ink).text((2-x0, 2-y0), c, font=font, fill=255)
+        ink = ink.crop(ink.getbbox())
+        if ink.width > 14 or ink.height > 14:
+            ink.thumbnail((14, 14), Image.Resampling.BOX)
+        im = Image.new("L", (14, 14))
+        im.paste(ink, ((14-ink.width)//2, (14-ink.height)//2))
         rows = bytearray(25)
         for y in range(14):
             for x in range(14):
                 i = y * 14 + x
-                if im.getpixel((x,y)) >= 96:
+                if im.getpixel((x,y)) >= 80:
                     rows[i // 8] |= 0x80 >> (i % 8)
         if not any(rows):
             raise ValueError(f"Empty glyph: {c}")
