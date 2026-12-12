@@ -379,7 +379,7 @@ static void build_check(const dt_model_t *m) {
     const char *tag; dt_color_t tc;
     if (m->flags & DTM_FLAT)   { tag = "FLAT"; tc = T->warn; }
     else if (ts <= 1.5f)       { tag = "GOOD"; tc = T->good; }
-    else if (ts <= 2.0f)       { tag = "OK";   tc = T->text; }
+    else if (ts <= 2.0f)       { tag = dt_lang_zh() ? "Fair" : "OK";   tc = T->text; }
     else                       { tag = "HIGH"; tc = T->warn; }
     dt_text(DT_W - 14, y + 26, &dt_font_big, tc, DT_RIGHT, tag);
     dt_text(DT_W - 14, y + 56, &dt_font_small, T->muted, DT_RIGHT, m->ref_label ? m->ref_label :
@@ -518,7 +518,7 @@ static void build_tune(const dt_model_t *m) {
   } else {
     if (m->swr < 9.995f) dt_fmt_fixed(b1, m->swr, 2); else strcpy(b1, "HI");
     dt_text(14, y + 4, &dt_font_huge, T->strong, DT_LEFT, dt_strdup(b1));
-    const char *tag = m->swr <= 1.5f ? "GOOD" : m->swr <= 2.0f ? "OK" : "HIGH";
+    const char *tag = m->swr <= 1.5f ? "GOOD" : m->swr <= 2.0f ? (dt_lang_zh() ? "Fair" : "OK") : "HIGH";
     dt_text(DT_W - 14, y + 26, &dt_font_big, m->swr <= 1.5f ? T->good : m->swr <= 2.0f ? T->text : T->warn, DT_RIGHT, tag);
     if (m->tune_best > 0.0f && m->tune_best < 9.995f) {
       char *p = cat(b1, dt_translate("best ")); dt_fmt_fixed(p, m->tune_best, 2);

@@ -86,6 +86,9 @@ ZH_FONT_INDEX ?= 2
 dt/dt_i18n_generated.h: dt/zh_CN.txt tools/gen_zh_font.py
 	$(PYTHON) tools/gen_zh_font.py --font "$(ZH_FONT)" --index "$(ZH_FONT_INDEX)" --output $@
 dt/dt_i18n.o: dt/dt_i18n_generated.h
+# Optimize presentation code for size; RF measurement/analyzer objects retain -O2.
+dt/dt_i18n.o dt/dt_gfx.o dt/dt_screens.o: CFLAGS += -Os
+dt/dt_i18n.o dt/dt_gfx.o dt/dt_screens.o: CPPFLAGS += -Os
 endif
 
 all: $(OPENCM3_LIB) binary.elf binary.hex binary.bin
