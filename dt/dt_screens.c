@@ -393,7 +393,7 @@ static void build_check(const dt_model_t *m) {
   // Best SWR in the sweep and where it is; at the sweep edge the real dip is further out
   dt_color_t bc = T->text;
   if (ok) {
-    char *p = m->swr < 9.995f ? dt_fmt_fixed(b1, m->swr, 2) : cat(b1, "HI");
+    char *p = m->swr < 9.995f ? dt_fmt_fixed(b1, m->swr, 2) : cat(b1, dt_translate("HI"));
     if (m->flags & DTM_DIP_BELOW)      { cat(p, dt_translate(" at low edge"));  bc = T->warn; }
     else if (m->flags & DTM_DIP_ABOVE) { cat(p, dt_translate(" at high edge")); bc = T->warn; }
     else { p = cat(p, dt_translate(" at ")); dt_fmt_freq(p, m->f_dip); }
@@ -413,9 +413,12 @@ static void build_check(const dt_model_t *m) {
   } else strcpy(b1, "none");
   row(y, rh, "2:1 WIDTH", ok ? dt_strdup(b1) : "-", T->text); y += rh;
   if (ok && m->band_hi > m->band_lo) {
-    char *p = dt_fmt_fixed(b1, m->swr_edge_lo, 2);
+    // Match the target/best SWR display for readings beyond the useful range.
+    // In particular, never cast an infinite SWR to an unsigned integer.
+    char *p = m->swr_edge_lo < 9.995f ? dt_fmt_fixed(b1, m->swr_edge_lo, 2) : cat(b1, dt_translate("HI"));
     p = cat(p, "  " MDOT "  ");
-    dt_fmt_fixed(p, m->swr_edge_hi, 2);
+    if (m->swr_edge_hi < 9.995f) dt_fmt_fixed(p, m->swr_edge_hi, 2);
+    else cat(p, dt_translate("HI"));
     row(y, rh, "BAND EDGES", dt_strdup(b1), T->text);
   } else row(y, rh, "BAND EDGES", "-", T->text);
   y += rh;
