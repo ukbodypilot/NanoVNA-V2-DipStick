@@ -284,15 +284,43 @@ static void draw_glyph(int gx, int gy, const dt_font_t *f, const dt_glyph_t *g, 
   }
 }
 
+static inline int zh_ink(const uint8_t *bits, int row, int col) {
+  int i = row * 14 + col;
+  return (bits[i / 8] & (0x80u >> (i & 7))) != 0;
+}
+
+// Area coverage in integer units: each output pixel spans 14 x 14 units,
+// and each source pixel spans n x n units. No source row/column is skipped.
+static int zh_overlap(int start, int end, int cell, int n) {
+  int lo = cell * n, hi = lo + n;
+  return (end < hi ? end : hi) - (start > lo ? start : lo);
+}
 static void draw_zh(int x, int y, int n, const uint8_t *bits, dt_color_t color) {
   int r0 = band_y > y ? band_y - y : 0;
   int r1 = band_y + band_h < y + n ? band_y + band_h - y : n;
   for (int r = r0; r < r1; r++) {
-    int sr = r * 14 / n;
-    for (int c = 0; c < n; c++) {
-      int sc = c * 14 / n;
-      int i = sr * 14 + sc;
-      if (bits[i / 8] & (0x80u >> (i & 7))) put(x + c, y + r, color);
+    if (n < 14) {
+      int top = r * 14, bottom = top + 14;
+      for (int c = 0; c < n; c++) {
+        int left = c * 14, right = left + 14, coverage = 0;
+        for (int sr = top / n; sr <= (bottom - 1) / n; sr++) {
+          int wy = zh_overlap(top, bottom, sr, n);
+          for (int sc = left / n; sc <= (right - 1) / n; sc++)
+            if (zh_ink(bits, sr, sc))
+              coverage += wy * zh_overlap(left, right, sc, n);
+        }
+        // A modest contrast boost keeps thin strokes legible on the LCD.
+        int alpha = (coverage * 20 + 98) / 196;
+        if (alpha > 15) alpha = 15;
+        blend(x + c, y + r, color, alpha);
+      }
+    } else {
+      // Native or enlarged glyphs: sample at pixel centers to avoid bias.
+      int sr = (2 * r + 1) * 14 / (2 * n);
+      for (int c = 0; c < n; c++) {
+        int sc = (2 * c + 1) * 14 / (2 * n);
+        if (zh_ink(bits, sr, sc)) put(x + c, y + r, color);
+      }
     }
   }
 }
