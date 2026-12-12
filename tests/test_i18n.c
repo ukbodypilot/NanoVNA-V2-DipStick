@@ -66,9 +66,9 @@ static void check_small_glyphs(const char *key, unsigned count, uint16_t *buffer
 
 #ifdef DT_I18N_BASELINE
 static void check_baseline(void) {
-    assert(sizeof(dt_zh_codepoints)/sizeof(dt_zh_codepoints[0]) == 410);
-    assert(sizeof(dt_test_keys)/sizeof(dt_test_keys[0]) == 326);
-    for (unsigned i = 0; i < 410; ++i) {
+    assert(sizeof(dt_zh_codepoints)/sizeof(dt_zh_codepoints[0]) == 412);
+    assert(sizeof(dt_test_keys)/sizeof(dt_test_keys[0]) == 329);
+    for (unsigned i = 0; i < 412; ++i) {
         const uint8_t *packed = dt_zh_glyph(dt_zh_codepoints[i]);
         assert(packed);
         uint16_t rows[14];
@@ -84,7 +84,7 @@ static void check_baseline(void) {
         }
     }
     assert(!dt_zh_glyph(0xffff));
-    for (unsigned i = 0; i < 326; ++i) {
+    for (unsigned i = 0; i < 329; ++i) {
         assert(strlen(dt_test_keys[i]) == dt_zh_strings[i].len);
         uint32_t hash = 2166136261u;
         for (const unsigned char *p = (const unsigned char *)dt_test_keys[i]; *p; ++p)
@@ -123,6 +123,9 @@ int main(void) {
     check_translation("R + jX Chart", "电阻电抗图");
     check_translation("NO DIP", "无明显谷值");
     check_translation("MARKER", "光标");
+    check_translation("S11 \x80 lower port, right side", "S11，右侧下端口");
+    check_translation("PORT 2 (upper) is not used", "端口 2（上）未使用");
+    check_translation("Screw the OPEN onto PORT 1, the lower connector on the right side. Finger-tight is enough.", "将开路件接到右侧下方的端口 1，手拧紧即可。");
     assert(dt_char_bytes(s)==2);
     const char *p=s;
     unsigned n=0;
