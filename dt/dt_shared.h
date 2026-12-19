@@ -23,6 +23,8 @@ typedef struct {
 
 // Called by the V2 firmware
 void dt_ui_start(void);
+int  dt_touch_needs_cal(void);       // the touch is still on the firmware's default, never calibrated here
+void ui_touch_cal_exec(void);        // the three crosses, then which end is up and which way the jog runs
 bool dt_ui_draw(uint16_t redraw);
 extern bool dt_sweep_fresh;      // a completed sweep of what is swept now (DT-1.17): set by main2.cpp, cleared by dt_host_sweep_changed()
 void dt_host_input(void);            // drain queued jog/touch events into DipStick

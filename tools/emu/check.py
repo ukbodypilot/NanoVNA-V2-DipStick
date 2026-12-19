@@ -48,6 +48,8 @@ SAA2N_SCRIPT = ','.join([
     'CAL', 'TAP:Antenna Check', 'EXPECT:BANDS', 'SHOT:bands', 'C', 'EXPECT:HF', 'SHOT:hf_bands',
     'R', 'R', 'R', 'R', 'R', 'FRESH', 'C', 'EXPECT:ANTENNA CHECK', 'FLAG', 'SHOT:band_picked',
     'STALE', 'SHOT:leftover_sweep', 'FLAG', 'SWEEP', 'SHOT:fresh_sweep',
+    # the same step on a unit with its ports on the other side
+    'PORTS:top', 'LONG', 'P:160:255', 'C', 'SHOT:cal_step1_left',
 ])
 PLUS4_SCRIPT = ('WAIT:300,SHOT:menu,C,WAIT:200,SHOT:calibrate,C,WAIT:200,SHOT:cal_step1,'
                 'C,WAIT:3000,C,WAIT:3000,C,WAIT:3000,SHOT:calibrated,C,WAIT:2000,SHOT:antenna_check')

@@ -281,6 +281,8 @@ for step in script.split(','):
         want = step[7:]
         if (str(scr) != want[1:]) if want.startswith('#') else (title() != want):
             sys.exit(f'{step}: the screen is {title()!r} (#{scr})')
+    elif step == 'PORTS:top':                              # a unit with its ports on the landscape picture's top edge
+        a = S('config') + layout.offset('config_t', 'ui_options'); uc.mem_write(a, bytes([uc.mem_read(a, 1)[0] | 4]))
     elif step == 'TITLE': print('title =', repr(title()))
     elif step.startswith('P:'):
         _, x, y = step.split(':'); touch_portrait(int(x), int(y))

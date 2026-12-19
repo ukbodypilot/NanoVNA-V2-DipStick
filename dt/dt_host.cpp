@@ -208,16 +208,18 @@ static uint16_t btn_status, btn_release;
 static int touch_phase;                                     // 1: a press is waiting to be reported
 static int touch_x, touch_y;
 
-static bool read_touch(int *x, int *y) {                     // calibrated landscape pixels (V2 ui.cpp)
-	uint16_t rx, ry;
-	if (!UIHW::touchPosition(rx, ry)) return false;
-	if (config.ui_options & UI_OPTIONS_TOUCH_SWAP) { uint16_t t = rx; rx = ry; ry = t; }
+static bool touch_px(int rx, int ry, int *x, int *y) {       // panel counts -> landscape pixels (V2 ui.cpp)
+	if (config.ui_options & UI_OPTIONS_TOUCH_SWAP) { int t = rx; rx = ry; ry = t; }
 	if (!config.touch_cal[2] || !config.touch_cal[3]) return false;      // not calibrated: no divide by zero
-	int px = (int(rx) - config.touch_cal[0]) * 16 / config.touch_cal[2];
-	int py = (int(ry) - config.touch_cal[1]) * 16 / config.touch_cal[3];
+	int px = (rx - config.touch_cal[0]) * 16 / config.touch_cal[2];
+	int py = (ry - config.touch_cal[1]) * 16 / config.touch_cal[3];
 	if (config.ui_options & UI_OPTIONS_FLIP) { px = LCD_WIDTH - px; py = LCD_HEIGHT - py; }
 	*x = px; *y = py;
 	return true;
+}
+static bool read_touch(int *x, int *y) {
+	uint16_t rx, ry;
+	return UIHW::touchPosition(rx, ry) && touch_px(rx, ry, x, y);
 }
 
 uint8_t dt_host_next_op(void) {
@@ -306,18 +308,18 @@ static void cross_screen(int cx, int cy, const char *msg) {
 // counts over span pixels -> counts per 16 pixels, rounded
 static int touch_scale(int d, int span) { return (d * 16 + (d < 0 ? -span : span) / 2) / span; }
 static int iabs(int v) { return v < 0 ? -v : v; }
-static void touch_cal_run(void) {
+static bool touch_cal_run(void) {                           // false: cancelled with the jog
 	const int L = TOUCH_INSET, R = LCD_WIDTH - TOUCH_INSET, T = TOUCH_INSET, B = LCD_HEIGHT - TOUCH_INSET;
 	touch_pt a, b, c;                                       // upper left, upper right, lower right
 	const char *msg = "Touch the cross, 1 of 3";
 	evq_r = evq_w;
 	for (;;) {
 		cross_screen(L, T, msg);
-		if (!wait_touch_raw(&a)) return;
+		if (!wait_touch_raw(&a)) return false;
 		cross_screen(R, T, "Touch the cross, 2 of 3");
-		if (!wait_touch_raw(&b)) return;
+		if (!wait_touch_raw(&b)) return false;
 		cross_screen(R, B, "Touch the cross, 3 of 3");
-		if (!wait_touch_raw(&c)) return;
+		if (!wait_touch_raw(&c)) return false;
 		bool swap = iabs(b.y - a.y) > iabs(b.x - a.x);      // along the top edge only X may change
 		if (swap) for (touch_pt *p : { &a, &b, &c }) { int t = p->x; p->x = p->y; p->y = t; }
 		int x1 = a.x, x2 = (b.x + c.x) / 2, y1 = (a.y + b.y) / 2, y2 = c.y;
@@ -337,15 +339,79 @@ static void touch_cal_run(void) {
 		if (swap) config.ui_options |= UI_OPTIONS_TOUCH_SWAP;
 		else      config.ui_options &= ~UI_OPTIONS_TOUCH_SWAP;
 		UIActions::config_save();
+		return true;
+	}
+}
+// Displays are mounted either way round in the case, so the firmware can't know which end of the screen is
+// the top, which way the jog (or the up and down buttons) runs, or on which side the ports are. Two things
+// the owner does settle all of it, held with the ports on the left or on the right, as they like.
+static uint8_t &dt_flags = config.dt._reserved[1];           // DipStick's: DT_FLAG_ROT_ALT 0x01, DT_FLAG_JOG_REV 0x02
+// 1. The same text at both ends of the screen, each the right way up for its end: touch the one that can be read
+static void turn_ask(void) {
+	ili9341_fill(0, 0, LCD_WIDTH, LCD_HEIGHT, 0x0000);
+	ili9341_fill(LCD_WIDTH / 2 - 1, 0, 3, LCD_HEIGHT, RGB565(255, 208, 0));
+	for (int r = 3; r > 0; r -= 2) {                         // lcd_set_rotation(): 3 portrait, 1 the other one
+		lcd_set_rotation(r);
+		ili9341_drawstring("Hold the unit the way you like:", 44, 60);
+		ili9341_drawstring("ports on the left or the right.", 44, 78);
+		ili9341_drawstring("Then touch this text, the one", 44, 108);
+		ili9341_drawstring("that is the right way up.", 44, 126);
+		ili9341_drawstring("Press the jog in to skip", 44, 170);
+	}
+	touch_pt p; int x, y;
+	do if (!wait_touch_raw(&p)) return; while (!touch_px(p.x, p.y, &x, &y) || (x > LCD_WIDTH / 2 - 24 && x < LCD_WIDTH / 2 + 24));
+	if (x > LCD_WIDTH / 2) dt_flags |= 0x01; else dt_flags &= ~0x01;
+	UIActions::config_save();
+}
+// 2. The right way up now: push up. The ports and the jog are both fixed to the case, so this gives the ports too
+static void jog_ask(void) {
+	ili9341_fill(0, 0, 320, 480, 0x0000);
+	for (int i = 0; i < 40; i++) ili9341_fill(160 - i, 60 + i, 2 * i + 1, 1, RGB565(255, 208, 0));
+	ili9341_fill(148, 100, 25, 60, RGB565(255, 208, 0));
+	ili9341_drawstring("Push the jog, or the button, UP:", 48, 200);
+	ili9341_drawstring("the way this arrow points", 48, 218);
+	ili9341_drawstring("Press the jog in to skip", 48, 250);
+	evq_r = evq_w;
+	for (;;) {
+		while (evq_r == evq_w) {}
+		UIHW::UIEvent e = evq[evq_r];
+		evq_r = (evq_r + 1) & 15;
+		if (e.button == UIHW::UIEventButtons::LeverCenter && e.type == UIHW::UIEventTypes::Click) return;
+		if (!e.isJogLeft() && !e.isJogRight()) continue;
+		bool right = e.isJogRight(), alt = dt_flags & 0x01;
+		// dt_ui_input(): right is the next row, left the one before, and the other portrait swaps them. Up is the one before.
+		if (right != alt) dt_flags |= 0x02; else dt_flags &= ~0x02;
+		// Up by "right": the ports are on the right, PORT 1 below. By "left": on the left, PORT 1 on top.
+		// Kept for the landscape picture, so it stays true when Settings > Screen turns the screen.
+		if (right != alt) config.ui_options |= UI_OPTIONS_PORTS_TOP; else config.ui_options &= ~UI_OPTIONS_PORTS_TOP;
+		UIActions::config_save();
+		for (uint32_t t0 = systemTimeCounter; systemTimeCounter - t0 < 300000; )   // held, it repeats: let it go first
+			if (evq_r != evq_w) { evq_r = evq_w; t0 = systemTimeCounter; }
 		return;
 	}
+}
+// For the calibration picture: are the ports on the left as the screen is turned now?
+bool dt_ports_left(void) {
+	bool top = config.ui_options & UI_OPTIONS_PORTS_TOP, alt = dt_flags & 0x01;
+	return top == alt;
 }
 // DipStick leaves turning the screen to its host since DT-1.16: landscape for the
 // crosses, then back to portrait and redraw, also when the jog cancels.
 void ui_touch_cal_exec(void) {
 	dt_ui_landscape(true);
-	touch_cal_run();
+	bool done = touch_cal_run();
+	if (done) turn_ask();
 	dt_ui_landscape(false);
+	if (done) jog_ask();
+}
+int dt_touch_needs_cal(void) {                               // globals.cpp's defaults, as they were built in
+	static const int16_t def[4] =
+#ifndef DISPLAY_ST7796
+		{ 1950, 1900, -90, -120 };
+#else
+		{ 1977, 1945, -61, -91 };
+#endif
+	return !memcmp(config.touch_cal, def, sizeof def) && !(config.ui_options & UI_OPTIONS_TOUCH_SWAP);
 }
 // USB commands here are handled between draws, never queued behind one: nothing to wait for
 bool dt_console_waiting(void) { return false; }

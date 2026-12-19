@@ -90,8 +90,8 @@ Full steps, including how to get back to the factory firmware:
    BOOTLOAD > RESET AND ENTER BOOT. From this firmware: Settings > Firmware
    update, pressed twice.
 3. `python3 bootload_firmware.py -s /dev/ttyACM0 -f saa2n-dipstick-V2-x.y.bin`
-4. On first start: Settings > Screen if the picture is upside down, then
-   Settings > Touch calibration, then Calibrate.
+4. On first start: follow the short set-up (three crosses, which end is up, push
+   the jog up), then Calibrate.
 
 Flashing replaces the factory firmware and erases your saved calibrations and
 touch calibration (nothing else is stored on the unit). Like any third-party

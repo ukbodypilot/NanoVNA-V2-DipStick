@@ -94,20 +94,22 @@ complete image is on the unit.
 
 ## 3. First start
 
-Use the jog (or the buttons) until touch is calibrated: push to move, press in
-to select, hold in to go back.
+A new unit starts with a short set-up, because displays and touch panels are
+mounted differently from one SAA-2N to the next. Until it is done, touch can be
+mirrored, so use a stylus or fingernail for the set-up and nothing else.
 
-1. **Screen.** DipStick is portrait only, with the ports on the left or the
-   right. If the picture is upside down, or you want the ports on the other
-   side, Settings > Screen > CHANGE turns it by 180 degrees.
-2. **Jog direction.** If the selection moves the wrong way, Settings > Jog
-   direction.
-3. **Touch.** Settings > Touch calibration. This screen is drawn in landscape,
-   whatever the Screen setting: turn the unit so the text reads the right way
-   up and touch each cross where it is drawn. From V2-0.6 there are three
-   crosses, a little in from the corners; before that, two marks in the
-   corners. A stylus or fingernail is more exact than a fingertip. (The touch
-   calibration from the factory firmware doesn't carry over.)
+1. **Three crosses.** Drawn in landscape: turn the unit so the text reads the
+   right way up and touch each cross on its centre.
+2. **Which end is up.** The same text shows at both ends of the screen. Hold the
+   unit the way you like, with the ports on the left or on the right, and touch
+   the text that is the right way up.
+3. **Push the jog, or the up button, up,** the way the arrow points. That sets the
+   jog's direction, and the side where Calibrate shows the ports.
+
+Pressing the jog in skips a step. If you skip the crosses, the set-up comes back
+at the next start. To do it again later: Settings > Touch calibration. Settings >
+Screen and Settings > Jog direction still change each one by itself.
+
 4. **Calibrate.** Main menu > Calibrate, pick a range, attach OPEN, SHORT and
    LOAD to PORT 1 as asked. Check it: with the LOAD on PORT 1, Antenna Check
    should read SWR 1.0.

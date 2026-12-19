@@ -17,7 +17,7 @@ from unicorn.arm_const import *
 here = os.path.dirname(os.path.abspath(__file__))
 image, elf = sys.argv[1:3]
 
-def run(mirror, swap, garbage=True, bounce=False, short=False, miss=False, cancel=False):
+def run(mirror, swap, garbage=True, bounce=False, short=False, miss=False, cancel=False, end='high', jog='R', left=False, rev=False):
     rnd = random.Random(1)
     sys.argv = ['emu_dt.py', image, elf, tempfile.gettempdir(), 'SWEEP']
     with contextlib.redirect_stdout(io.StringIO()):
@@ -36,6 +36,12 @@ def run(mirror, swap, garbage=True, bounce=False, short=False, miss=False, cance
     if miss and three: plan = [(I, I), (LW // 2, LH // 2 - 10), (LW - I, LH - I)] + plan
     if bounce: plan = [q for m in plan for q in (m, ('bounce', m))]
     if short: plan = [('short', (200, 200))] + plan
+    asks = b'the right way up' in open(image, 'rb').read()     # then: touch the text that can be read
+    edge = {'high': [(LW - 60, LH // 2)], 'low': [(60, LH // 2)], 'skip': ['cancel'],
+            'middle, then low': [(LW // 2, LH // 2), (60, LH // 3)]}[end]
+    jogs = b'UP:' in open(image, 'rb').read()                  # then: push the jog up
+    if asks: plan += edge
+    if jogs: plan += ['cancel'] if jog == 'skip' else [('jog', jog)] * 3       # held: it repeats
     if cancel: plan = ['cancel']
     t = {'reads': 0, 'pt': None, 'lift': False}
 
@@ -63,13 +69,18 @@ def run(mirror, swap, garbage=True, bounce=False, short=False, miss=False, cance
         i = uc.mem_read(w, 1)[0]
         uc.mem_write(evq + 2 * i, bytes([btn, typ])); uc.mem_write(w, bytes([(i + 1) & 15]))
     armed = {'n': 0}
+    def shot(n):
+        d = os.environ.get('SHOT_DIR')
+        if d: g['fb'].crop((0, 0, LW, LH) if n == 'turn' else (0, 0, LH, LW)).save(os.path.join(d, n + '_question.png'))
     def on_wait(uc, access, addr, size, value, _):       # the firmware polls the event queue
         armed['n'] += 1
         if uc.mem_read(w, 1) != uc.mem_read(r, 1) or armed['n'] < 4 or t['reads']: return
         armed['n'] = 0
         if not plan: return
         q = plan.pop(0)
-        if q == 'cancel': push(4, 3); return
+        if q == 'cancel': shot('jog' if not plan else 'turn'); push(4, 3); return
+        if q[0] == 'jog': shot('jog'); push({'R': 3, 'L': 2}[q[1]], 1); return
+        if not [p for p in plan if p != 'cancel' and p[0] != 'jog']: shot('turn')
         n = 40
         if q[0] == 'short': n, q = 3, q[1]
         elif q[0] == 'bounce': return                    # delivered during the lift, below
@@ -97,6 +108,14 @@ def run(mirror, swap, garbage=True, bounce=False, short=False, miss=False, cance
         return 'STUCK'
     uc.hook_del(h1); uc.hook_del(h2)
     if cancel: return 'kept' if bytes(uc.mem_read(S('config'), 64)) == before else 'CHANGED'
+    flags = uc.mem_read(S('config') + g['layout'].offset('config_t', 'dt') + 1, 1)[0]
+    if asks:
+        if plan: return f'{len(plan)} steps not taken'
+        if bool(flags & 1) != (not end.endswith('low')): return f'turned to {end!r}, stored {flags & 1}'
+    if jogs:
+        if bool(flags & 2) != rev: return f'up came as {jog}: stored as {"reversed" if flags & 2 else "normal"}'
+        if bool(call('dt_ports_left') & 0xff) != left: return f'the picture shows the ports on the {"right" if left else "left"}'
+        if uc.mem_read(w, 1) != uc.mem_read(r, 1): return 'the held jog is still in the queue'
     worst = 0
     for lx in range(10, LW, 46):
         for ly in range(10, LH, 30):
@@ -119,6 +138,15 @@ cases = {
     'too-short tap first':           dict(mirror=False, swap=False, short=True),
     'missed cross, then done again':  dict(mirror=False, swap=False, miss=True),
     'cancelled with the jog':        dict(mirror=False, swap=False, cancel=True),
+    # a unit whose display sits as in the first one tested: up comes as "right" with its ports on the right
+    'unit A, ports right':           dict(mirror=False, swap=False, end='high', jog='R', left=False, rev=False),
+    'unit A, ports left':            dict(mirror=False, swap=False, end='low',  jog='L', left=True,  rev=False),
+    # and one whose display is mounted the other way round, touch mirrored with it
+    'unit B, ports left':            dict(mirror=True,  swap=False, end='high', jog='L', left=True,  rev=True),
+    'unit B, ports right':           dict(mirror=True,  swap=False, end='low',  jog='R', left=False, rev=True),
+    'the middle first, then a text': dict(mirror=True,  swap=True,  end='middle, then low', jog='R', left=False, rev=True),
+    'turning skipped':               dict(mirror=False, swap=False, end='skip', jog='R', left=False, rev=False),
+    'jog skipped':                   dict(mirror=False, swap=False, end='high', jog='skip', left=False, rev=False),
 }
 bad = 0
 for name, kw in cases.items():

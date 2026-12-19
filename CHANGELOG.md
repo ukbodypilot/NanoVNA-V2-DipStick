@@ -6,6 +6,14 @@ own changes are in
 
 ## Unreleased
 
+- **A short set-up at the first start.** Displays and touch panels are mounted
+  differently from one SAA-2N to the next: on some, touch was mirrored, the jog
+  ran backwards and Calibrate pointed at the wrong connector until each was
+  changed by hand. Now the three touch crosses come up by themselves. Then you
+  touch the text that is the right way up and push the jog up. That sets the
+  screen, the jog's direction and the side where Calibrate shows the ports. It
+  also runs after Settings > Touch calibration. Units that are already set up
+  don't see it.
 - **3.2 KB more room in flash.** About's "Community built" line is drawn in
   the regular small font, the change DipStick made for the H4 in DT-2.0
   (from our note on #225). Nothing else used the bold small font, so it

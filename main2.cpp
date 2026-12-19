@@ -1804,6 +1804,7 @@ int main(void) {
 #ifdef DT_V2
 	dt_host_init();
 	dt_ui_start();
+	if (dt_touch_needs_cal()) ui_touch_cal_exec();      // first start; skipped with the jog, it comes back at the next one
 #else
 	redraw_frame();
 #endif
