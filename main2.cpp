@@ -533,10 +533,46 @@ static void lcd_and_ui_setup() {
 	ili9341_spi_transfer = [](uint32_t sdi, int bits) {
 		return lcd_spi_transfer(sdi, bits);
 	};
+#ifdef DISPLAY_RGB666
+	// Panels that take only 18 bit pixels over SPI (COLMOD 0x66): expand RGB565
+	// to 3 bytes per pixel in small chunks. The two chunk buffers alternate and
+	// the index survives between calls, because lcd_spi_transfer_bulk() waits
+	// for the previous DMA before it starts the next one.
+	ili9341_spi_transfer_bulk = [](uint32_t words) {
+		while(lcdInhibit) ;
+		// Measured on the generic 4.0" panel with the init gamma: its brightness rises up to drive
+		// value 20, stays flat (and slightly falls) from 20 to 48, then rises again. This LUT maps the
+		// 64 input levels onto the two rising ranges (0..20 and 48..63), so that every step shows.
+		static const uint8_t grey_lut[64] = { 0, 0, 1, 1, 2, 2, 2, 3, 3, 4, 4, 6, 8, 9, 9, 10, 11, 12, 12, 13, 13, 13, 14, 14, 15, 15, 16, 16, 17, 17, 18, 18, 19, 19, 20, 20, 20, 48, 48, 49, 50, 50, 51, 52, 52, 53, 53, 54, 55, 55, 56, 57, 57, 58, 58, 59, 59, 60, 60, 61, 61, 62, 62, 63 };
+		static uint8_t rgb[2][256 * 3];
+		static uint8_t which = 0;
+		const uint16_t* src = ili9341_spi_buffer;
+		while(words > 0) {
+			uint32_t n = words > 256 ? 256 : words;
+			uint8_t* o = rgb[which];
+			for(uint32_t i = 0; i < n; i++) {
+				// the buffer holds byte-swapped RGB565 (RGB565() macro, ready for the LCD)
+				uint16_t p = __builtin_bswap16(src[i]);
+				// 6 bit drive value per channel through the panel's grey LUT; the panel uses the top
+				// 6 bits of each byte, the low two repeat the top ones
+				uint8_t r5 = p >> 11, g6 = (p >> 5) & 63, b5 = p & 31;
+				uint8_t r = grey_lut[(r5 << 1) | (r5 >> 4)], g = grey_lut[g6], b = grey_lut[(b5 << 1) | (b5 >> 4)];
+				*o++ = (r << 2) | (r >> 4);
+				*o++ = (g << 2) | (g >> 4);
+				*o++ = (b << 2) | (b >> 4);
+			}
+			lcd_spi_transfer_bulk(rgb[which], n * 3);
+			which ^= 1;
+			src += n;
+			words -= n;
+		}
+	};
+#else
 	ili9341_spi_transfer_bulk = [](uint32_t words) {
 		while(lcdInhibit) ;
 		lcd_spi_transfer_bulk((uint8_t*)ili9341_spi_buffer, words*2);
 	};
+#endif
 	ili9341_spi_wait_bulk = []() {
 		lcd_spi_waitDMA();
 	};
