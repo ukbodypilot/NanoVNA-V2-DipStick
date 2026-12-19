@@ -13,10 +13,11 @@ DT_FLAGS="-DSAVEAREA_MAX=5 -DSAVEAREA_BYTES_CFG=12288 -DAPP_FLASH_END=0x08030000
 if [ "$MODE" = stock ]; then
   LD=./gd32f303cc_with_bootloader.ld
   FLAGS="$COMMON -DDEFAULT_UI_OPTIONS=1 -DSAVEAREA_MAX=7"; DT=0
-elif [ "$MODE" = plus4 ]; then
+elif [ "$MODE" = plus4 ] || [ "$MODE" = plus4rgb666 ]; then
   LD=./gd32f303cc_with_bootloader_plus4_dt.ld
   BOARD=board_v2_plus4; BASE=08008000
   FLAGS="$COMMON $DT_FLAGS -DDT_PLUS4"; DT=1
+  [ "$MODE" = plus4rgb666 ] && FLAGS="$FLAGS -DDISPLAY_RGB666"
 else
   LD=./gd32f303cc_with_bootloader_saa2n.ld
   FLAGS="$COMMON -DDEFAULT_UI_OPTIONS=1 $DT_FLAGS"; DT=1

@@ -251,7 +251,11 @@ static const uint8_t ili_init_seq[] = {
   // Interface Mode Control
   ILI9341_RGB_INTERFACE_CONTROL, 1, 0x00,
   // Frame Rate
+#ifdef DISPLAY_RGB666
+  ILI9341_FRAME_RATE_CONTROL_1, 2, 0xD0, 0x1F,
+#else
   ILI9341_FRAME_RATE_CONTROL_1, 2, 0x50, 0x10,
+#endif
   // Display Inversion Control , 2 Dot
   ILI9341_DISPLAY_INVERSION_CONTROL, 1, 0x00,
   // RGB/MCU Interface Control
@@ -261,19 +265,34 @@ static const uint8_t ili_init_seq[] = {
   // Power Control 1
 //  ILI9341_POWER_CONTROL_1, 2, 0x17, 0x15,
   // Power Control 2
+#ifdef DISPLAY_RGB666
+  // NanoRFE's own init for the Plus4 panel: no Power Control 2, 4 byte VCOM
+  ILI9341_VCOM_CONTROL_1, 4, 0x00, 0x00, 0x00, 0x00,
+#else
   ILI9341_POWER_CONTROL_2, 1, 0x41,
   // VCOM Control
 //ILI9341_VCOM_CONTROL_1, 3, 0x00, 0x4D, 0x90,
   ILI9341_VCOM_CONTROL_1, 3, 0x00, 0x12, 0x80,
+#endif
   // Memory Access
   ILI9341_MEMORY_ACCESS_CONTROL, 1, 0x28,  // landscape, BGR
 //ILI9341_MEMORY_ACCESS_CONTROL, 1, 0x20,  // landscape, RGB
   // Interface Pixel Format,	16bpp DPI and DBI and
+#ifdef DISPLAY_RGB666
+  ILI9341_PIXEL_FORMAT_SET, 1, 0x66,   // 18 bit: the only SPI format of ILI9486/88-type panels
+#else
   ILI9341_PIXEL_FORMAT_SET, 1, 0x55,
+#endif
   // P-Gamma
+  // gamma
+#ifdef DISPLAY_RGB666
+  // gamma found with the grey-ramp tests on the generic 4.0" panel (table 1 inverts the mid tones)
+  ILI9341_POSITIVE_GAMMA_CORRECTION, 15, 0x08, 0x14, 0x13, 0x09, 0x12, 0x09, 0x41, 0x88, 0x32, 0x0F, 0x10, 0x06, 0x0F, 0x07, 0x00,
+  ILI9341_NEGATIVE_GAMMA_CORRECTION, 15, 0x08, 0x27, 0x25, 0x06, 0x0F, 0x0A, 0x40, 0x77, 0x3C, 0x07, 0x10, 0x05, 0x23, 0x1B, 0x00,
+#else
   ILI9341_POSITIVE_GAMMA_CORRECTION, 15, 0x00, 0x03, 0x09, 0x08, 0x16, 0x0A, 0x3F, 0x78, 0x4C, 0x09, 0x0A, 0x08, 0x16, 0x1A, 0x0F,
-  // N-Gamma
   ILI9341_NEGATIVE_GAMMA_CORRECTION, 15, 0x00, 0X16, 0X19, 0x03, 0x0F, 0x05, 0x32, 0x45, 0x46, 0x04, 0x0E, 0x0D, 0x35, 0x37, 0x0F,
+#endif
   //Set Image Func
 //  0xE9, 1, 0x00,
   // Set Brightness to Max
@@ -301,6 +320,11 @@ ili9341_init(void)
   const uint8_t *p;
   for (p = ili_init_seq; *p; ) {
 	send_command(p[0], p[1], &p[2]);
+#ifdef DISPLAY_RGB666
+	// NanoRFE waits about 50 ms after Sleep Out; the datasheets ask for 120 ms
+	// after a software reset and after Sleep Out
+	if (p[0] == ILI9341_SOFTWARE_RESET || p[0] == ILI9341_SLEEP_OUT) delay(120);
+#endif
 	p += 2 + p[1];
 	delay(5);
   }
