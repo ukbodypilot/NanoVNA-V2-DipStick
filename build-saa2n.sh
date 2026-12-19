@@ -17,7 +17,7 @@ elif [ "$MODE" = plus4 ] || [ "$MODE" = plus4rgb666 ]; then
   LD=./gd32f303cc_with_bootloader_plus4_dt.ld
   BOARD=board_v2_plus4; BASE=08008000
   FLAGS="$COMMON $DT_FLAGS -DDT_PLUS4"; DT=1
-  [ "$MODE" = plus4rgb666 ] && FLAGS="$FLAGS -DDISPLAY_RGB666"
+  if [ "$MODE" = plus4rgb666 ]; then FLAGS="$FLAGS -DDISPLAY_RGB666"; else FLAGS="$FLAGS -DDISPLAY_RGB666_AUTO"; fi
 else
   LD=./gd32f303cc_with_bootloader_saa2n.ld
   FLAGS="$COMMON -DDEFAULT_UI_OPTIONS=1 $DT_FLAGS"; DT=1

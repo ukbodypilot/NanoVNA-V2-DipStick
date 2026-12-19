@@ -69,6 +69,9 @@ static inline constexpr uint16_t byteReverse16(uint16_t x) {
 }
 
 void ili9341_init(void);
+#if defined(DISPLAY_RGB666) || defined(DISPLAY_RGB666_AUTO)
+extern bool ili9341_rgb666;          // set by ili9341_init: the panel takes 18-bit pixels
+#endif
 void ili9341_test(int mode);
 void ili9341_bulk(int x, int y, int w, int h);
 void ili9341_set_flip(bool flipX, bool flipY);
