@@ -184,18 +184,10 @@ void lcd_bulk(int x, int y, int w, int h) {
 // MADCTL values, DipStick's numbering: 0 landscape, 3 portrait, 1 the other
 // portrait, 2 landscape upside down. On the H4 (and a stock V2) landscape is
 // MV; the SAA-2N panel sits 180 degrees round (FLIP), so everything turns.
-// Settings > Screen (FLIP). The Plus4's screens are upright as fitted, and its
-// panel turns only top to bottom with these values while touch turns both ways
-// (#4), so on the Plus4 the setting changes nothing.
-#ifdef DT_PLUS4
-static bool ui_flip(void) { return false; }
-#else
-static bool ui_flip(void) { return config.ui_options & UI_OPTIONS_FLIP; }
-#endif
 static constexpr uint8_t M_MY = 0x80, M_MX = 0x40, M_MV = 0x20, M_BGR = 0x08;
 void lcd_set_rotation(uint8_t r) {
 	static const uint8_t rot[4] = { M_MV, M_MY, M_MX | M_MY | M_MV, M_MX };   // H4 lcd.c
-	bool flip = ui_flip();
+	bool flip = config.ui_options & UI_OPTIONS_FLIP;
 	ili9341_set_madctl(rot[(r + (flip ? 2 : 0)) & 3] | M_BGR);
 }
 void lcd_set_flip(bool flip) { lcd_set_rotation(flip ? 2 : 0); }
@@ -228,7 +220,7 @@ static bool read_touch(int *x, int *y) {                     // calibrated lands
 	if (!config.touch_cal[2] || !config.touch_cal[3]) return false;      // not calibrated: no divide by zero
 	int px = (int(rx) - config.touch_cal[0]) * 16 / config.touch_cal[2];
 	int py = (int(ry) - config.touch_cal[1]) * 16 / config.touch_cal[3];
-	if (ui_flip()) { px = LCD_WIDTH - px; py = LCD_HEIGHT - py; }
+	if (config.ui_options & UI_OPTIONS_FLIP) { px = LCD_WIDTH - px; py = LCD_HEIGHT - py; }
 	*x = px; *y = py;
 	return true;
 }
@@ -340,7 +332,7 @@ static void touch_cal_run(void) {
 			msg = "Not clear, again: 1 of 3";
 			continue;
 		}
-		if (ui_flip()) { w = -w; h = -h; }     // stored for the unflipped picture, as the V2 does
+		if (config.ui_options & UI_OPTIONS_FLIP) { w = -w; h = -h; }     // stored for the unflipped picture, as the V2 does
 		int sx = touch_scale(w, R - L), sy = touch_scale(h, B - T);
 		// anchored on the middle of the screen, so what rounding is left is halved
 		config.touch_cal[0] = (x1 + x2) / 2 - sx * (LCD_WIDTH / 2) / 16;
