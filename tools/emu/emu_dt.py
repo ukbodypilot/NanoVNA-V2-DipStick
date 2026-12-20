@@ -15,7 +15,8 @@ script: comma list of steps: R L C LONG (jog right/left/click/long press),
         TAP:label (touch the middle of the text "label" on the screen),
         EXPECT:title (stop with an error unless the screen's title is "title"),
         EXPECT:#n (the same for the screen number, DT_SCR_* in dt_screens.h),
-        TITLE (print the screen's title)
+        TITLE (print the screen's title), MADCTL (print the last MADCTL value),
+        POKE:symbol:byte (write one byte to a variable, e.g. POKE:ili9341_rgb666:1)
 
 The panel size is not assumed: it is what the firmware draws first (portrait,
 320 x 480 on the 4" SAA-2N, 240 x 320 on the 3" SAA-2), and touches are
@@ -224,7 +225,9 @@ def title():
 
 def touch_portrait(x, y):
     # portrait -> landscape, as dt_touch_to_portrait inverts it
-    alt = state['madctl'] and state['madctl'][-1] & 0x40   # MX: DipStick's alternative portrait
+    # DipStick's alternative portrait (DT_FLAG_ROT_ALT, the V2's Normal) is MX on the SAA-2N,
+    # whose panel sits 180 degrees round (FLIP), and MY on the Plus4
+    alt = bool(state['madctl']) and bool(state['madctl'][-1] & 0x40) == FLIP
     x, y = (LW - 1 - y, x) if alt else (y, LH - 1 - x)
     state['touch'] = raw_for(x, y)                         # landscape coordinates, as the panel reports
     call(S('dt_host_push_event(UIHW::UIEvent)'), 1 | (1 << 8))
@@ -279,6 +282,9 @@ for step in script.split(','):
         if (str(scr) != want[1:]) if want.startswith('#') else (title() != want):
             sys.exit(f'{step}: the screen is {title()!r} (#{scr})')
     elif step == 'TITLE': print('title =', repr(title()))
+    elif step == 'MADCTL': print('madctl =', hex(state['madctl'][-1]) if state['madctl'] else 'none')
+    elif step.startswith('POKE:'):
+        _, name, val = step.split(':'); uc.mem_write(S(name), bytes([int(val, 0)]))
     elif step.startswith('P:'):
         _, x, y = step.split(':'); touch_portrait(int(x), int(y))
     elif step.startswith('T:'):

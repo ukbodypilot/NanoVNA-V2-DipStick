@@ -187,6 +187,15 @@ void lcd_bulk(int x, int y, int w, int h) {
 static constexpr uint8_t M_MY = 0x80, M_MX = 0x40, M_MV = 0x20, M_BGR = 0x08;
 void lcd_set_rotation(uint8_t r) {
 	static const uint8_t rot[4] = { M_MV, M_MY, M_MX | M_MY | M_MV, M_MX };   // H4 lcd.c
+#ifdef DT_PLUS4
+	// Settings > Screen toggles DT_FLAG_ROT_ALT and calls this with 1 (Normal) or
+	// 3 (Flipped). The ILI9488 screen turns cleanly to 3 (KaJa0304, #4). The usual
+	// Plus4 screen does not: it mirrors top to bottom and swaps red and blue
+	// (bumbblebee, #4), and touch and the jog then turn the wrong way. So on that
+	// screen Flipped is put straight back to Normal: the flag is set again, so
+	// touch, the jog and the Settings line all agree with the picture.
+	if (r == 3 && !ili9341_rgb666) { r = 1; config.dt._reserved[1] |= 0x01; }   // DT_FLAG_ROT_ALT
+#endif
 	bool flip = config.ui_options & UI_OPTIONS_FLIP;
 	ili9341_set_madctl(rot[(r + (flip ? 2 : 0)) & 3] | M_BGR);
 }
