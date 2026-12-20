@@ -9,14 +9,19 @@ are replaced: lcd_bulk (captured into a framebuffer), ili9341_set_madctl
 
 Usage: emu_dt.py binary.bin binary.elf outdir [script]
 script: comma list of steps: R L C LONG (jog right/left/click/long press),
-        CAL (a calibration for 1.5-31 MHz), SWEEP (a sweep finished: a dip at 14.2 MHz),
+        CAL (a calibration for 1.5-31 MHz), CAL:thru (the same with the THRU step),
+        SWEEP21 (PORT 2 through a band-pass filter at 14.2 MHz), DUT:filter (from now on the
+        sweeps the firmware waits for, such as MEASURE, see that filter too), SWEEP (a sweep finished: a dip at 14.2 MHz),
+        SWEEPBAD (the same, of an antenna that matches nowhere: a shallow dip, SWR 11 at best),
         STALE (an old range's sweep), FLAG (print dt_sweep_fresh),
+        FRESH (set dt_sweep_fresh, as a finished sweep does, without drawing),
         T:x:y (touch, landscape x,y), P:x:y (touch, portrait x,y), SHOT:name,
         TAP:label (touch the middle of the text "label" on the screen),
         EXPECT:title (stop with an error unless the screen's title is "title"),
         EXPECT:#n (the same for the screen number, DT_SCR_* in dt_screens.h),
         TITLE (print the screen's title), MADCTL (print the last MADCTL value),
-        POKE:symbol:byte (write one byte to a variable, e.g. POKE:ili9341_rgb666:1)
+        POKE:symbol:byte (write one byte to a variable, e.g. POKE:ili9341_rgb666:1),
+        CALSTAT (print current_props._cal_status: 0x100 = the calibration is applied)
 
 The panel size is not assumed: it is what the firmware draws first (portrait,
 320 x 480 on the 4" SAA-2N, 240 x 320 on the 3" SAA-2), and touches are
@@ -39,6 +44,7 @@ layout = elfinfo.Layouts(elf)               # structure offsets from the debug i
 def S(n): return syms[n]
 
 FLASH, APP, RAM = 0x08000000, S('vector_table'), 0x20000000   # app: 0x08004000, Plus4 0x08008000
+SWEEP_POINTS_MAX = 201                # build-saa2n.sh: measured[2][SWEEP_POINTS_MAX], PORT 2 is the second half
 FLIP = APP == 0x08004000              # the SAA-2N build's default, its panel sits 180 degrees round
 RET = 0x08000100                      # return trap (bootloader area, never executed)
 code = open(img_path, 'rb').read()
@@ -144,6 +150,19 @@ def h_set_freq(uc, a, s, _):            # UIActions::set_sweep_frequency(SweepPa
     ret(uc, 0)
 def h_set_points(uc, a, s, _):
     set_range(n=uc.reg_read(UC_ARM_REG_R0)); ret(uc, 0)
+def fill_filter():
+    # PORT 1 matched, PORT 2 through a band-pass filter at 14.2 MHz: 2nd order, 1 dB in the passband,
+    # Q 35 (3 dB about 400 kHz wide), for whatever range is swept now
+    f0, f1, n = props_range(); m = S('measured')
+    for i in range(max(n, 0)):
+        f = f0 + (f1 - f0) * i / max(n - 1, 1); y = 35 * (f / 14.2e6 - 14.2e6 / f)
+        g = 0.891 / complex(1, y)
+        uc.mem_write(m + 8 * i, struct.pack('<ff', 0.0, 0.0))
+        uc.mem_write(m + 8 * (SWEEP_POINTS_MAX + i), struct.pack('<ff', g.real, g.imag))
+def h_sweep_blocking(uc, a, s, _):                 # a sweep the firmware waits for (MEASURE): it sees the DUT
+    if state.get('dut') == 'filter': fill_filter()
+    ret(uc, 0)
+hooks['dt_host_sweep_blocking'] = h_sweep_blocking
 for n, fn in (('UIActions::set_sweep_frequency', h_set_freq), ('UIActions::set_sweep_points', h_set_points)):
     if n in syms: hooks[n] = fn
 for n in ['config_save', 'UIActions::config_save', 'UIActions::caldata_save', 'UIActions::set_sweep_frequency',
@@ -241,12 +260,13 @@ LW, LH = PH, PW              # landscape, as the touch panel reports
 print(f'panel {PW}x{PH}')
 for step in script.split(','):
     if step.startswith('SHOT:'): shot(step[5:])
-    elif step == 'CAL':                                    # a saved HF ALL calibration (1.5-31 MHz, 201 points) in use
+    elif step in ('CAL', 'CAL:thru'):                      # a saved HF ALL calibration (1.5-31 MHz, 201 points) in use
         set_range(1_500_000, 31_000_000, 201)
         if call('dt_sweep_start') != 1_500_000:          # the firmware reads back what was written
             sys.exit('CAL: dt_sweep_start() does not see the range written to current_props (layout changed?)')
         cp = S('current_props'); st = struct.unpack('<H', uc.mem_read(cp + P('_cal_status'), 2))[0]
-        uc.mem_write(cp + P('_cal_status'), struct.pack('<H', st | 0x100))   # CALSTAT_APPLY (common.hpp)
+        st |= 0x100 | (0x8 if step == 'CAL:thru' else 0)  # CALSTAT_APPLY, and CALSTAT_THRU for CAL:thru (common.hpp)
+        uc.mem_write(cp + P('_cal_status'), struct.pack('<H', st))
         # ... and saved in slot 0, which is what DipStick's band list checks. The slot address
         # (flash.hpp) and CONFIG_MAGIC (common.hpp) are not in the debug info: the firmware's own
         # get_properties(0) checks them below, with the checksum
@@ -267,6 +287,22 @@ for step in script.split(','):
             uc.mem_write(m + 8 * i, struct.pack('<ff', g.real, g.imag))
         if 'dt_sweep_fresh' in syms: uc.mem_write(S('dt_sweep_fresh'), b'\x01')   # DT-1.17 and later
         call('dt_ui_draw', 1)
+    elif step == 'FRESH':                                  # the current range's sweep finished, nothing drawn
+        if 'dt_sweep_fresh' in syms: uc.mem_write(S('dt_sweep_fresh'), b'\x01')
+    elif step == 'SWEEPBAD':                               # a shallow dip that never gets under SWR 11 (|gamma| 0.83)
+        import cmath, math
+        f0, f1, n = props_range(); m = S('measured')
+        for i in range(max(n, 0)):
+            t = i / max(n - 1, 1)
+            g = (0.95 - 0.12 * math.exp(-((t - 0.55) / 0.12) ** 2)) * cmath.exp(1j * (0.5 + 2.0 * t))
+            uc.mem_write(m + 8 * i, struct.pack('<ff', g.real, g.imag))
+        if 'dt_sweep_fresh' in syms: uc.mem_write(S('dt_sweep_fresh'), b'\x01')
+        call('dt_ui_draw', 1)
+    elif step == 'DUT:filter': state['dut'] = 'filter'     # sweeps the firmware waits for see the filter (fill_filter)
+    elif step == 'SWEEP21':                                # the same, with PORT 2 through a band-pass filter at 14.2 MHz
+        fill_filter()
+        if 'dt_sweep_fresh' in syms: uc.mem_write(S('dt_sweep_fresh'), b'\x01')
+        call('dt_ui_draw', 1)
     elif step == 'STALE': call('dt_ui_draw', 1)            # a 'sweep' left over from the previous range
     elif step == 'FLAG': print('dt_sweep_fresh =', uc.mem_read(S('dt_sweep_fresh'), 1)[0] if 'dt_sweep_fresh' in syms else 'none')
     elif step.startswith('TAP:'):
@@ -281,10 +317,13 @@ for step in script.split(','):
         want = step[7:]
         if (str(scr) != want[1:]) if want.startswith('#') else (title() != want):
             sys.exit(f'{step}: the screen is {title()!r} (#{scr})')
+    elif step == 'PORTS:top':                              # a unit with its ports on the landscape picture's top edge
+        a = S('config') + layout.offset('config_t', 'ui_options'); uc.mem_write(a, bytes([uc.mem_read(a, 1)[0] | 4]))
     elif step == 'TITLE': print('title =', repr(title()))
     elif step == 'MADCTL': print('madctl =', hex(state['madctl'][-1]) if state['madctl'] else 'none')
     elif step.startswith('POKE:'):
         _, name, val = step.split(':'); uc.mem_write(S(name), bytes([int(val, 0)]))
+    elif step == 'CALSTAT': print('cal_status =', hex(struct.unpack('<H', uc.mem_read(S('current_props') + P('_cal_status'), 2))[0]))
     elif step.startswith('P:'):
         _, x, y = step.split(':'); touch_portrait(int(x), int(y))
     elif step.startswith('T:'):

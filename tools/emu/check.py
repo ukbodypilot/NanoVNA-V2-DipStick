@@ -9,8 +9,9 @@ For the SAA-2N (V2_2) image:
     compared pixel for pixel with the fingerprints in golden-saa2n.txt;
   - sweeps (DT-1.17 and later): after a band change no sweep counts as
     fresh, a leftover sweep shows nothing, a fresh one is analysed;
-  - start-up keys (emu_boot.py), the V2 bootloader (emu_bootloader.py) and
-    touch calibration (emu_touchcal.py).
+  - start-up keys (emu_boot.py), the V2 bootloader (emu_bootloader.py, only
+    where the repository keeps bootloader/binary.bin) and touch calibration
+    (emu_touchcal.py).
 For the Plus4 image: start-up keys, touch calibration, and a calibration and
 Antenna Check through the real main loop with a stand-in for NanoRFE's
 measurement code (emu_plus4.py), compared with golden-plus4.txt.
@@ -34,6 +35,9 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 # works on any panel size; EXPECT stops it as soon as it is on the wrong screen
 # (#3 = the calibration step, which has no title). CAL puts a saved HF ALL
 # calibration in place, SWEEP a sweep of an antenna dipping at 14.2 MHz.
+# FRESH marks the previous range's sweep as finished just before the band
+# change, so the change itself has to clear the flag (otherwise it reads 0
+# whether or not the firmware guards against a leftover sweep).
 SAA2N_SCRIPT = ','.join([
     'EXPECT:MAIN MENU', 'SHOT:menu',
     'TAP:Settings', 'EXPECT:SETTINGS', 'SHOT:settings',
@@ -42,11 +46,14 @@ SAA2N_SCRIPT = ','.join([
     'TAP:Calibrate', 'EXPECT:CALIBRATE', 'SHOT:calibrate', 'C', 'EXPECT:#3', 'SHOT:cal_step1',
     'LONG', 'LONG', 'EXPECT:MAIN MENU',
     'CAL', 'TAP:Antenna Check', 'EXPECT:BANDS', 'SHOT:bands', 'C', 'EXPECT:HF', 'SHOT:hf_bands',
-    'R', 'R', 'R', 'R', 'R', 'C', 'EXPECT:ANTENNA CHECK', 'FLAG', 'SHOT:band_picked',
+    'R', 'R', 'R', 'R', 'R', 'FRESH', 'C', 'EXPECT:ANTENNA CHECK', 'FLAG', 'SHOT:band_picked',
     'STALE', 'SHOT:leftover_sweep', 'FLAG', 'SWEEP', 'SHOT:fresh_sweep',
+    # the same step on a unit with its ports on the other side
+    'PORTS:top', 'LONG', 'P:160:255', 'C', 'SHOT:cal_step1_left',
 ])
-PLUS4_SCRIPT = ('WAIT:300,SHOT:menu,C,WAIT:200,SHOT:calibrate,C,WAIT:200,SHOT:cal_step1,'
-                'C,WAIT:3000,C,WAIT:3000,C,WAIT:3000,SHOT:calibrated,C,WAIT:2000,SHOT:antenna_check')
+# A new unit's touch is on the default, so the first-start crosses come up first: the jog cancels them
+PLUS4_SCRIPT = ('WAIT:300,SHOT:first_start,C,WAIT:300,SHOT:menu,C,WAIT:200,SHOT:calibrate,C,WAIT:200,SHOT:cal_step1,'
+                'C,WAIT:3000,C,WAIT:3000,C,WAIT:3000,SHOT:thru_step,LONG,WAIT:2000,SHOT:calibrated,C,WAIT:2000,SHOT:antenna_check')
 
 results = []
 def result(name, ok, detail=''):
@@ -112,17 +119,23 @@ def main():
     code, o = run('emu_touchcal.py', img, elf)
     result('touch calibration', code == 0, '' if code == 0 else o.strip()[-300:])
 
-    if plus4:
+    if plus4 and not os.path.exists(os.path.join(HERE, 'emu_plus4.py')):
+        result('Plus4 main loop', False, 'emu_plus4.py is not in this copy of the emulator')
+    elif plus4:
         code, o = run('emu_plus4.py', img, elf, out, PLUS4_SCRIPT)
         m = re.search(r'returned early: (\d+)', o)
         result('Plus4 main loop', code == 0 and o.rstrip().endswith('ok') and m and m.group(1) == '0',
                '' if m and m.group(1) == '0' else o.strip()[-300:])
         if screens: compare('golden-plus4.txt', fingerprints(out), update, out)
     else:
+        # The stock bootloader's image is only in a repository that keeps one
         boot = os.path.join(ROOT, 'bootloader', 'binary.bin')
-        code, o = run('emu_bootloader.py', boot, img)
-        ok = ('magic=no  left=up   -> JUMPED' in o and o.count('stayed in BOOTLOADER') == 3)
-        result('bootloader', code == 0 and ok, '' if ok else o.strip()[-300:])
+        if os.path.exists(boot) and os.path.exists(os.path.join(HERE, 'emu_bootloader.py')):
+            code, o = run('emu_bootloader.py', boot, img)
+            ok = ('magic=no  left=up   -> JUMPED' in o and o.count('stayed in BOOTLOADER') == 3)
+            result('bootloader', code == 0 and ok, '' if ok else o.strip()[-300:])
+        else:
+            print('skip bootloader: no bootloader/binary.bin here', flush=True)
 
         code, o = run('emu_dt.py', img, elf, out, SAA2N_SCRIPT)
         m = re.search(r'^panel (\d+x\d+)', o, re.M)

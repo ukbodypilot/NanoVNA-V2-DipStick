@@ -23,6 +23,7 @@ typedef struct {
 
 // Called by the V2 firmware
 void dt_ui_start(void);
+void dt_first_start(void);           // the set-up (ui_touch_cal_exec) while the touch was never calibrated here, unless it was skipped
 bool dt_ui_draw(uint16_t redraw);
 extern bool dt_sweep_fresh;      // a completed sweep of what is swept now (DT-1.17): set by main2.cpp, cleared by dt_host_sweep_changed()
 void dt_host_input(void);            // drain queued jog/touch events into DipStick

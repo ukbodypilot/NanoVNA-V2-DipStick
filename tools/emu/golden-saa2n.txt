@@ -1,9 +1,10 @@
 # Screen fingerprints for saa2n (tools/emu/check.py --update)
-about 591bcf6fa93f9d9c
-advanced 72e06a69ece3ff64
+about 317fe8ef53d26588
+advanced c7f894a1089c61fa
 band_picked 0012bf883b3b0f43
-bands 9394941c4d763ff4
-cal_step1 7d7b62ca78830f5d
+bands c492a97e55bed356
+cal_step1 d80a3881cd7782ed
+cal_step1_left 9fa86e94b366ee0e
 calibrate f855c7faaf7f225e
 fresh_sweep 79673bb39670f208
 hf_bands 0a81f79023a94099

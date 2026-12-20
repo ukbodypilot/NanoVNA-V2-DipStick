@@ -23,10 +23,20 @@ libopencm3 the first time.
 What the script passes, if you'd rather call make yourself:
 
 ```
-make BOARDNAME=board_v2_2 DT=1 LDSCRIPT=./gd32f303cc_with_bootloader_saa2n.ld \
+make BOARDNAME=board_v2_2 DT=1 OPT=-Os LDSCRIPT=./gd32f303cc_with_bootloader_saa2n.ld \
   EXTRA_CFLAGS="-DSWEEP_POINTS_MAX=201 -DDISPLAY_ST7796 -DDEFAULT_UI_OPTIONS=1 \
-                -DSAVEAREA_MAX=5 -DSAVEAREA_BYTES_CFG=12288 -DAPP_FLASH_END=0x08030000"
+                -DSAVEAREA_MAX=5 -DSAVEAREA_BYTES_CFG=12288 -DAPP_FLASH_END=0x08030000 \
+                -DMESSAGELOG_SIZE=256"
 ```
+
+- `OPT=-Os` builds the whole firmware for size (the Makefile's default is
+  `-O2`). It frees about 19 KB, which DipStick 2.0 needs; sweeps take the
+  same time on a real SAA-2N, since the hardware sets their speed.
+- `DT_FEATURES` in the Makefile switches on DipStick 2.0's features (Custom
+  range, the PORT 2 screens, the resonance marks and the rest). They are set
+  there, not in a header, because `dt/dt_screens.c` sees only
+  `dt/dt_screens.h` and the switches change the screens' shared structures:
+  every file must be built with the same set.
 
 Gotchas found on the way:
 
@@ -42,7 +52,7 @@ Gotchas found on the way:
 on a PC. Set it up once:
 
 ```
-python3 -m venv emu && emu/bin/pip install unicorn pillow pyelftools
+python3 -m venv emu && emu/bin/pip install -r tools/emu/requirements.txt
 ```
 
 It also needs `arm-none-eabi-nm` (from the ARM toolchain) on the PATH. The
@@ -114,7 +124,8 @@ emu/bin/python tools/emu/emu_boot.py binary.bin binary.elf center
 
 **`emu_touchcal.py`** runs the touch calibration against simulated panels
 (normal, mirrored, X/Y swapped, garbage while the finger lifts), then checks
-touches all over the screen:
+touches all over the screen. It also starts a new unit twice, to check that the
+first start's set-up doesn't come back once it was done or skipped:
 
 ```
 emu/bin/python tools/emu/emu_touchcal.py binary.bin binary.elf

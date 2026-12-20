@@ -1892,6 +1892,7 @@ int main(void) {
 #ifdef DT_V2
 	dt_host_init();
 	dt_ui_start();
+	dt_first_start();      // the short set-up on a new unit
 #else
 	redraw_frame();
 #endif

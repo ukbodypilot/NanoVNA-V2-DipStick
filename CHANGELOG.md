@@ -4,6 +4,89 @@ Versions are `V2-x.y`, each based on a DipStick release (DT-x.yz). DipStick's
 own changes are in
 [its changelog](https://github.com/HamRadioDude/NanoVNA-DipStick/blob/main/CHANGELOG-DT.md).
 
+## V2-1.0
+
+Brings the port up to DipStick **DT-2.01**, with the 2.0 features that
+DipStick so far turns on for the H4 only. The files in `dt/` are DipStick's,
+with three lines marked `PORT CHANGE` that go to DipStick with the V2 move.
+
+New from DipStick 2.0:
+
+- **PORT 2 screens** (Advanced): **Loss / Gain** through a cable, attenuator
+  or amplifier; **Filter Check**, which tells band-pass, low-pass, high-pass
+  and notch apart and finds the 3 dB edges; and **Choke Check**, common-mode
+  rejection from 160 m to 2 m. They need one more calibration step,
+  **THRU**: a short cable from PORT 1 to PORT 2, added to a range you have
+  calibrated. Port: the V2 already corrects PORT 2 with a THRU (and with the
+  leakage read at the OPEN and SHORT steps), so DipStick uses the V2's own
+  correction. The THRU step's picture shows both ports on the side of your
+  unit that the first-start set-up found.
+- **Custom range**: type a start and an end, and it works like a band of
+  your own. A TARGET typed outside the sweep now goes to the band that has
+  it, or to a custom range around it, instead of being refused (#20).
+- **Resonance marks** on the Smith and R + jX charts, and the resonance
+  under the chart (#76 upstream).
+- **Tune Mode** on a frequency no calibration covers now measures
+  uncalibrated and says "NOT CALIBRATED HERE", instead of applying another
+  range's calibration.
+- **No trim advice while the best SWR is 10 or more** (#324 upstream): an
+  antenna that matches nowhere reads "NO DIP", not a lengthen or shorten hint.
+- Jog direction: rolling up raises values too, the same way it moves through
+  lists (#16, fixed in DipStick 2.0).
+
+Port changes:
+
+- **The whole firmware is built for size** (`-Os`), with a smaller boot log:
+  19.5 KB more room, which 2.0 needs. Sweeps take the same time on a real
+  SAA-2N (measured on 2026-12-16 and 12-17), since the hardware sets their
+  speed. The image is 171,896 of 180,224 bytes.
+- About's "Community built" line is in DipStick's own bold font again, so
+  `dt/dt_screens.c` matches DipStick's copy except for the THRU picture.
+- Not in this version: DipStick's **Everything** calibration (1.5 to
+  1000 MHz in one go). On the V2 its slot holds the 1 to 3 GHz range, so it
+  needs a change in DipStick first.
+
+- **Plus4 test build 6** (the `plus4` branch): the same DipStick 2.0 changes
+  for the NanoVNA V2 Plus4, see [doc/PLUS4.md](doc/PLUS4.md). The Plus4 gets
+  the touch crosses at the first start but not the two questions after them
+  (its usual screen can't be turned, and the port side is worked out for the
+  SAA-2N's case): the ports are drawn on the right, PORT 1 below, as seen on a
+  real unit. 162,144 of 163,840 bytes.
+
+Tested on a real SAA-2N: the THRU step, Loss / Gain through a cable, the
+PORT 2 screens, Custom range and Tune Mode. Calibrations, settings and saved
+results from V2-0.9 are kept.
+
+## V2-0.9
+
+Still based on DipStick DT-1.17: these are port changes.
+
+- **A short set-up at the first start.** Displays and touch panels are mounted
+  differently from one SAA-2N to the next: on some, touch was mirrored, the jog
+  ran backwards and Calibrate pointed at the wrong connector until each was
+  changed by hand. Now the three touch crosses come up by themselves. Then you
+  touch the text that is the right way up and push the jog up. That sets the
+  screen, the jog's direction and the side where Calibrate shows the ports. It
+  also runs after Settings > Touch calibration. Units that are already set up
+  don't see it, and once skipped (press the jog in) it doesn't come back by
+  itself. By KJ5HST (#22).
+- **3.2 KB more room in flash.** About's "Community built" line is drawn in
+  the regular small font, the change DipStick made for the H4 in DT-2.0
+  (from our note on #225). Nothing else used the bold small font, so it
+  drops out of the image: 167,736 bytes instead of 171,000. This is a
+  one-line change to `dt/dt_screens.c`, marked in the file, the only place
+  `dt/` differs from DipStick's copy.
+- **When touch calibration refuses the crosses, it shows what the panel
+  read.** "Not clear, again" now lists "Last try read:" with the readings at
+  each of the three crosses. A photo of that screen tells a panel that reads
+  differently from one with a fault: on #18 it showed one direction barely
+  changing, which the factory firmware's own touch test then confirmed as
+  hardware.
+
+Tested on a real SAA-2N: the first-start set-up from Settings > Touch
+calibration, a refused try with its readings, touch, the jog and Antenna
+Check. Calibrations and settings from V2-0.8 are kept.
+
 ## V2-0.8
 
 Brings the port up to DipStick DT-1.17. The files in `dt/` are again exact

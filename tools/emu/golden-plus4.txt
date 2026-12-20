@@ -1,6 +1,8 @@
 # Screen fingerprints for plus4 (tools/emu/check.py --update)
 antenna_check 2a0bc64862cf528e
-cal_step1 7d7b62ca78830f5d
+cal_step1 d80a3881cd7782ed
 calibrate f855c7faaf7f225e
 calibrated 23e3b14a4e4d0645
+first_start f8ce5a04d04cf60c
 menu e4519284671c777a
+thru_step 5a59073e047ae731

@@ -101,8 +101,14 @@ the emulator before a release.
 ## The port picture in the calibration wizard
 
 DipStick's wizard draws the H4's ports on the short top edge. The SAA-2N has
-both SMA ports on the right-hand long side (PORT 1 lower, PORT 2 upper), so the
-port supplies its own picture in `dt/dt_port_arrow.h`. DipStick's
+both SMA ports on a long side: on the right with PORT 1 below, or on the left
+with PORT 1 on top, depending on how the unit is held. Displays are mounted
+either way round in the case, so Settings > Screen doesn't tell which. The jog
+and the ports are both fixed to the case, so the set-up at the first start
+(`turn_ask()` and `jog_ask()` in `dt/dt_host.cpp`) finds it from the jog: up
+comes as "right" with the ports on the right, and as "left" with the ports on
+the left. It is kept in `UI_OPTIONS_PORTS_TOP`, and `dt_ports_left()` turns the
+picture in `dt/dt_port_arrow.h` with it and with Settings > Screen. DipStick's
 `dt_screens.c` includes it in place of its own `port_arrow()` when the build
 defines `DT_HOST_PORT_ARROW` (set in the Makefile). The hook is in
 DipStick itself (PR #21, since DT-1.13), so every file in `dt/` that comes from

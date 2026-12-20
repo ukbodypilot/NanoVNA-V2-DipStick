@@ -6,7 +6,7 @@ keys, the V2 bootloader, touch calibration, and (Plus4) the whole main loop
 with a stand-in for the measurement code. No hardware needed.
 
 ```
-python3 -m venv emu && emu/bin/pip install unicorn pillow pyelftools
+python3 -m venv emu && emu/bin/pip install -r tools/emu/requirements.txt
 emu/bin/python tools/emu/check.py binary.bin binary.elf
 ```
 

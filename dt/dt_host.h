@@ -69,6 +69,15 @@ enum { ST_START, ST_STOP, ST_CENTER, ST_SPAN, ST_CW };
 #define CALSTAT_ES    (1 << 5)
 #define CALSTAT_ER    (1 << 6)
 #define CALSTAT_APPLY (1 << 8)
+// DT-2.0 PORT 2 screens (DT_S21). DipStick asks CALSTAT_ET only "has this calibration the THRU
+// step?". On the V2 that is CALSTAT_THRU (common.hpp, 1 << 3): collecting CAL_THRU sets it, keeps
+// the THRU and its reflection (CAL_THRU_REFL), and every sweep then divides S21 by the THRU
+// (main2.cpp), with the leakage read at the OPEN and SHORT steps taken off first.
+#define CALSTAT_ET    (1 << 3)
+// The THRU step's "is the cable on both ports?" check compares the THRU with the reflection
+// tracking term, as large as an OPEN reads. The V2 keeps raw readings, so this row is the raw
+// SHORT, which reads as large as the OPEN: the same measure.
+#define ETERM_ER      CAL_SHORT
 
 // Trace types and measure modes: DipStick sets them; the V2 has no classic
 // plot in this build, so they are accepted and ignored.
@@ -210,6 +219,10 @@ typedef struct {
   const char *name;
 } dt_band_t;
 #define DT_BAND_COUNT     26   // with ADS-B 978 and 1090, as in nanovna.h for DT_V2
+// DT-2.0 "Custom range" (DT_CUSTOM_RANGE, set in the Makefile): a band whose edges the user types, one more row of dt_bands[] after the
+// presets (as nanovna.h on the H4 and NANOVNA_F_V2/dipstick.c). The index is for RAM only.
+#define DT_BAND_CUSTOM    DT_BAND_COUNT
+#define DT_BANDS_ALL      (DT_BAND_COUNT + 1)
 #define DT_BAND_HF_FIRST    0   // 160m .. 10m
 #define DT_BAND_VU_FIRST   10   // 6m, 2m, 1.25m, 70cm, 33cm, 23cm
 #define DT_BAND_LORA_FIRST 16   // LoRa 433 / 868 / 915
@@ -227,7 +240,8 @@ enum {
 };
 // ITU regions for band edges and MODE targets (IARU R1 / R2 / R3)
 enum { DT_ITU_R1 = 1, DT_ITU_R2 = 2, DT_ITU_R3 = 3 };
-extern const dt_band_t dt_bands[DT_BAND_COUNT];  // Region 2 base; use dt_band_lo/hi for edges
+extern const dt_band_t dt_bands[DT_BANDS_ALL];   // Region 2 base; use dt_band_lo/hi for edges
+extern freq_t dt_custom_lo, dt_custom_hi;        // the custom range's edges in Hz; hi 0 = none set
 extern freq_t dt_target_freq;
 extern int8_t dt_band;
 extern int8_t dt_mode;
@@ -281,6 +295,23 @@ float dt_cable_loss_at(freq_t f);
 int   dt_coaxtest_open(dt_cable_t *c);
 float dt_coaxtest_z0(dt_cable_t *c);
 int   dt_cal_slot_for(freq_t lo, freq_t hi);
+#ifdef DT_S21
+// PORT 2 (S21): loss or gain through whatever joins PORT 1 to PORT 2 (as nanovna.h)
+float dt_s21_db(int i);                      // sweep point i, in dB
+float dt_s21_db_at(freq_t f);                // at a frequency inside the sweep
+void  dt_s21_window(int b, int wide, freq_t *lo, freq_t *hi);
+int   dt_s21_slot(freq_t lo, freq_t hi, freq_t wlo, freq_t whi, int need_thru);
+// What a sweep through a filter looks like
+enum { DT_FILT_NOSIG = 1, DT_FILT_FLAT, DT_FILT_BAND, DT_FILT_LOW, DT_FILT_HIGH, DT_FILT_NOTCH };
+typedef struct {
+  uint8_t type;                // DT_FILT_*
+  float peak_db;               // the least loss in the sweep
+  float notch_db;              // DT_FILT_NOTCH: the most loss
+  freq_t f_peak, f_notch;
+  freq_t f_lo, f_hi;           // the 3 dB edges that were found (band-pass and notch: both; low-pass: f_hi; high-pass: f_lo)
+} dt_filter_t;
+void  dt_filter_analyze(dt_filter_t *r, float ref);   // ref: the least loss to measure 3 dB down from (-200: this sweep's own)
+#endif
 void  dt_point(int i, float *gr, float *gi, float *r, float *x);
 void  dt_at_freq(freq_t f, float *swr, float *r, float *x);
 float dt_swr_at_freq(freq_t f);

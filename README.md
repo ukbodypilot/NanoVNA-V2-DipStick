@@ -16,7 +16,7 @@ support. Everything this port builds on is listed under [Credits](#credits).
 > [here](../../issues) instead. If DipStick is useful to you, thank its author
 > through the links on its About screen.
 
-**Current version: V2-0.8**, based on DipStick **DT-1.17**.
+**Current version: V2-1.0**, based on DipStick **DT-2.01**.
 What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
 | Main menu | Bands | Calibrate | Calibration wizard |
@@ -39,19 +39,51 @@ open: it reads 9.97 ft. The measurement screens
 
 | | |
 |---|---|
-| **Tested on** | Zeenko SAA-2N (shows HW 2_2): GD32F303 MCU, 4" 480 x 320 ST7796 screen, resistive touch, 3-way jog lever |
+| **Built for** | The GigaDevice GD32F303 processor of the NanoVNA V2_2 design. Some units are reported to have an Artery AT32F403A instead: see [GD32 or AT32?](#gd32-or-at32) |
+| **Tested on** | Zeenko SAA-2N (shows HW 2_2): GD32F303CCT6 (read off the chip), 4" 480 x 320 ST7796 screen, resistive touch, 3-way jog lever |
 | **Should work on** | Other 4" NanoVNA V2_2 boards with the ST7796 screen (if the picture is upside down, change Settings > Screen) |
 | **Being tested** | NanoVNA V2 Plus4 / Plus4 Pro: a separate [test build](doc/PLUS4.md), run on one real unit so far. Don't flash the normal file to a Plus4 |
 | **Not for** | 2.8" V2 units (the screen is too small for DipStick's 320 x 480 layout), the 3" SAA-2 with SMA connectors (different screen: it stays white; flash its own firmware to go back. AllanRichardson has an [experimental version for it](https://github.com/AllanRichardson/NanoVNA-V2-DipStick/releases), not tested here), V2_2 units with a 3.4" screen (also white with this build; [one owner reports](https://github.com/ukbodypilot/NanoVNA-V2-DipStick/issues/9) that AllanRichardson's version works), NanoVNA-F V2 (DipStick has [its own builds](https://github.com/HamRadioDude/NanoVNA-DipStick/releases) for it), NanoVNA-H / H4 (use [DipStick](https://github.com/HamRadioDude/NanoVNA-DipStick) itself) |
 
+### GD32 or AT32?
+
+This firmware is built for the GigaDevice **GD32F303**, the processor in the
+NanoVNA V2_2 design and in Zeenko's own schematic for it. Some SAA-2 and
+SAA-2N units are reported to have an Artery **AT32F403A** instead: Zeenko's current factory
+firmware is built with Artery's libraries, and
+[juanvelo's SAA2-DipStick](https://github.com/juanvelo/SAA2-DipStick), a
+separate DipStick-style firmware written from scratch (not this port), is
+made for that chip. **This firmware has not been tried on an AT32 unit.**
+
+Both kinds use the same bootloader and the same flashing tools, so the tools
+can't tell you which one you have, and they load either file without
+complaint. The only sure way is to look at the chip:
+
+1. Switch the unit off, unplug it, and open the case.
+2. Find the main processor: the largest square chip, with contacts on all four sides. The
+   first line printed on it starts with **GD32** or **AT32**. On our SAA-2N it is marked U303
+   on the board, next to the USB socket, and looks like this:
+
+   <img src="doc/img/gd32-chip.jpg" alt="The GD32F303CCT6 processor on our SAA-2N, marked U303" width="240">
+
+3. **GD32F303** (for example GD32F303CCT6): this firmware is for you.
+   **AT32F403A**: it hasn't been tried here. If you try it anyway, please
+   [open an issue](../../issues) with what happened, or use juanvelo's
+   firmware, which is made for that chip.
+
+Either way, flashing never overwrites the bootloader, so you can always go
+back: hold the jog right while you switch on, and flash your factory firmware
+from [zeenko.tech](https://zeenko.tech/).
+
 ## What you get
 
-Everything in DipStick DT-1.17 that the V2_2's hardware can do:
+Everything in DipStick DT-2.01 that the V2_2's hardware can do:
 
 - **Calibration wizard**: OPEN, SHORT, LOAD on PORT 1, with a check that
   catches the wrong part. Saved by range: **HF all bands** (1.5–31 MHz),
   **VHF/UHF** (45–475 MHz), **LoRa/33cm** (800–1000 MHz), the new
-  **1 to 3 GHz** (23 cm, 2.4 GHz), or one band.
+  **1 to 3 GHz** (23 cm, 2.4 GHz), or one band. An optional **THRU** step
+  (a cable from PORT 1 to PORT 2) adds what the PORT 2 screens need.
 - **Antenna Check**: big SWR at your target frequency, best SWR and where it
   is, impedance, 2:1 bandwidth, a lengthen / shorten hint. MODE (CW, digital,
   SSB, AM, FM) puts the target in the middle of that part of the band plan, or
@@ -59,10 +91,17 @@ Everything in DipStick DT-1.17 that the V2_2's hardware can do:
 - **Band presets** from 160 m to 23 cm, LoRa 433/868/915, Airband, MURS,
   Marine, GMRS/FRS, CB and ADS-B (978 and 1090 MHz), with band edges and MODE targets for your ITU
   region (Settings > ITU region; Region 2, the Americas, by default).
+- **Custom range**: type a start and an end, and it works like a band of your
+  own in Antenna Check, the charts and Tune Mode. A TARGET typed outside the
+  sweep goes to the band that has it, or to a custom range around it.
 - **Multi-band scan, Tune Mode, SWR Chart, Cable Check, Saved Results**, help
   pages, themes, 75 Ω reference.
-- **Advanced** (on the main menu): the Smith and R + jX charts and Coax Test. Hold the push in one of them to go back to Advanced, and again
-  for the main menu.
+- **Advanced** (on the main menu): the Smith and R + jX charts (they mark
+  where the antenna is resonant) and Coax Test, and the **PORT 2 screens**:
+  **Loss / Gain** through a cable, attenuator or amplifier, **Filter Check**
+  (band-pass, low-pass, high-pass or notch, with its 3 dB edges) and
+  **Choke Check** (common-mode rejection, 160 m to 2 m). Hold the push in one
+  of them to go back to Advanced, and again for the main menu.
 
 How it differs from DipStick on the H4:
 
@@ -71,6 +110,7 @@ How it differs from DipStick on the H4:
 | Frequency range | up to 1.5 GHz (harmonics above 300 MHz) | 50 kHz to 3 GHz (the V2_2 rating), hence the 1–3 GHz preset |
 | Calibration slots | 7 | 5 (four ranges and one band) |
 | Starter calibrations | built in | none: calibrate once with your kit (about a minute) |
+| "Everything" calibration (1.5–1000 MHz in one go) | yes | not yet: on the V2 that slot holds 1–3 GHz |
 | SD card backup | yes (hardware 4.3+) | no (the V2_2 has no card slot) |
 | Brightness setting | yes | no (the V2_2 backlight isn't dimmable) |
 | Generator chip setting | yes | not needed |
@@ -91,8 +131,8 @@ Full steps, including how to get back to the factory firmware:
    BOOTLOAD > RESET AND ENTER BOOT. From this firmware: Settings > Firmware
    update, pressed twice.
 3. `python3 bootload_firmware.py -s /dev/ttyACM0 -f saa2n-dipstick-V2-x.y.bin`
-4. On first start: Settings > Screen if the picture is upside down, then
-   Settings > Touch calibration, then Calibrate.
+4. On first start: follow the short set-up (three crosses, which end is up, push
+   the jog up), then Calibrate.
 
 Flashing replaces the factory firmware and erases your saved calibrations and
 touch calibration (nothing else is stored on the unit). Like any third-party
@@ -144,8 +184,9 @@ the PC emulator that renders every screen from the real firmware image:
 
 | File | What it does |
 |---|---|
-| `dt/dt_ui.c`, `dt/dt_analyzer.c` | DipStick's interface and analysis, from DT-1.17; V2 changes marked `DT_V2` |
-| `dt/dt_screens.c`, `dt/dt_gfx.c`, `dt/dt_fonts.c`, `dt/dt_qr.c` | DipStick's screen drawing, renderer, fonts and QR codes, unchanged |
+| `dt/dt_ui.c`, `dt/dt_analyzer.c` | DipStick's interface and analysis, from DT-2.01; V2 changes marked `DT_V2`, and two lines marked `PORT CHANGE` |
+| `dt/dt_screens.c`, `dt/dt_gfx.c`, `dt/dt_fonts.c`, `dt/dt_qr.c` | DipStick's screen drawing, renderer, fonts and QR codes; one line marked `PORT CHANGE` (the THRU picture) |
+| `dt/dt_port_arrow.h` | This port's pictures of its connectors, for the calibration and THRU steps |
 | `dt/dt_host.h` | What DipStick's C code sees of the V2 firmware |
 | `dt/dt_core.c` | Builds `dt_ui.c` and `dt_analyzer.c` as one unit, plus the input bridge |
 | `dt/dt_host.cpp` | The V2 side: sweeps, calibration slots, screen, jog and touch, flash |

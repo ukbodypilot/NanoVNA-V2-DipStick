@@ -170,7 +170,9 @@ enum MarkerSearchModes: uint8_t {
 
 enum {
 	UI_OPTIONS_FLIP = 1,
-	UI_OPTIONS_TOUCH_SWAP = 2   // DipStick build: the touch panel's X and Y are swapped (found by its touch calibration)
+	UI_OPTIONS_TOUCH_SWAP = 2,  // DipStick build: the touch panel's X and Y are swapped (found by its touch calibration)
+	UI_OPTIONS_PORTS_TOP = 4,   // DipStick build: the ports are on the top edge of the landscape picture (found by the set-up after the crosses)
+	UI_OPTIONS_SETUP_SKIPPED = 8 // DipStick build: the set-up was skipped at the first start, so it doesn't come up by itself again
 };
 
 

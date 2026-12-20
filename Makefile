@@ -36,6 +36,11 @@ OBJS += $(BOARDNAME)/board.o \
 ifeq ($(DT),1)
 OBJS += dt/dt_gfx.o dt/dt_fonts.o dt/dt_screens.o dt/dt_core.o dt/dt_host.o dt/dt_v2stubs.o
 CPPFLAGS += -DDT_V2 -DDT_HOST_PORT_ARROW -Idt
+# DipStick 2.0's features, which upstream builds on the H4 only until each has run on a unit.
+# Set here, not in dt_host.h: dt_screens.c sees only dt_screens.h, and the switches change the
+# screens' shared structures, so every file has to be built with the same set.
+DT_FEATURES ?= -DDT_CUSTOM_RANGE -DDT_TUNE_UNCAL -DDT_RES_MARK -DDT_ADVICE_GATE -DDT_S21 -DDT_CHOKE_JIG
+CPPFLAGS += $(DT_FEATURES)
 # The menus and analyzer are built for size, which frees almost 9 KB. Sweeping and drawing stay at -O2.
 dt/dt_core.o: CPPFLAGS += -Os
 # DipStick replaces the stock UI and graph: leave them out (dt_v2stubs.cpp)
@@ -51,8 +56,11 @@ OBJS	+= \
 	$(MCULIB)/si5351.o \
 	$(MCULIB)/usbserial.o
 
-CFLAGS         += -O2 -g
-CPPFLAGS       += $(EXTRA_CFLAGS) -O2 -g -ffast-math -fstack-protector-strong -I$(BOARDNAME) -I$(MCULIB)/include -DMCULIB_DEVICE_STM32F103 -DSTM32F103 -DSTM32F1 -D_XOPEN_SOURCE=600
+# OPT: -O2 by default; the SAA-2N DipStick build passes -Os (build-saa2n.sh), which frees
+# about 19 KB. Sweep timing is set by the hardware: -Os measured the same on a real SAA-2N.
+OPT            ?= -O2
+CFLAGS         += $(OPT) -g
+CPPFLAGS       += $(EXTRA_CFLAGS) $(OPT) -g -ffast-math -fstack-protector-strong -I$(BOARDNAME) -I$(MCULIB)/include -DMCULIB_DEVICE_STM32F103 -DSTM32F103 -DSTM32F1 -D_XOPEN_SOURCE=600
 CPPFLAGS       += -Wall -Wno-unused-function -Werror=implicit-fallthrough
 # CPPFLAGS      += -DDISPLAY_ST7796
 CPPFLAGS       +=  -ffunction-sections -fdata-sections

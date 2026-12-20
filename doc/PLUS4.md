@@ -48,6 +48,16 @@ NanoRFE's bootloader or measurement code (the first 32 KB of flash).
 6. An antenna you know: does it agree with the factory firmware?
 7. After switching off and on, is the calibration still there?
 
+New in test build 6 (DipStick 2.0):
+
+8. After the LOAD, Calibrate offers a **THRU** step: join PORT 1 to PORT 2
+   with a short cable and press MEASURE. Then Advanced > **Loss / Gain**
+   through that cable should read close to 0 dB. Filter Check and Choke Check
+   are there too, if you have a filter or choke to try.
+9. Bands > **Custom range**: type a start and an end inside a calibrated range.
+10. On a unit whose touch was never calibrated, the three crosses now come up
+    by themselves at the first start (press the jog in to skip).
+
 Photos help. Please report in
 [issue #4](https://github.com/ukbodypilot/NanoVNA-V2-DipStick/issues/4), good or bad.
 
