@@ -58,6 +58,13 @@ Port changes:
   the three ID replies (two bytes each) and the pixel format chosen from them,
   e.g. `DT-2.01 · Plus4 t7 · 5480 8066 6600 18`, so the next build can tell the
   two screens apart on real bytes. Nothing else changes. 162,280 bytes.
+- **Plus4 test build 8**: test 7 showed bumbblebee's usual Plus4 screen reads
+  `FFFF FFFF FFFF` and gets 16-bit pixels, so test 5's Screen fix did run: it
+  sent the same orientation as Normal (0x88). Yet the screen still came out
+  mirrored top to bottom with red and blue swapped, as if it got 0x00. On that
+  screen the orientation command is now sent only when it changes something
+  (landscape and back), so Settings > Screen sends nothing there and stays at
+  Normal. The ILI9488 is unchanged. About reads `Plus4 t8`. 162,280 bytes.
 
 Tested on a real SAA-2N: the THRU step, Loss / Gain through a cable, the
 PORT 2 screens, Custom range and Tune Mode. Calibrations, settings and saved

@@ -194,6 +194,11 @@ void lcd_set_rotation(uint8_t r) {
 	// (bumbblebee, #4), and touch and the jog then turn the wrong way. So on that
 	// screen Flipped is put straight back to Normal: the flag is set again, so
 	// touch, the jog and the Settings line all agree with the picture.
+	// Test 7 showed that screen reads FFFF FFFF FFFF (16-bit), so this did run,
+	// and the emulator sends it the same command as Normal (0x88); yet the real
+	// screen still came out mirrored top to bottom with red and blue swapped, as
+	// if it got 0x00. So on that screen ili9341_set_madctl() now leaves out a
+	// command that would not change anything (test 8, #4).
 	if (r == 3 && !ili9341_rgb666) { r = 1; config.dt._reserved[1] |= 0x01; }   // DT_FLAG_ROT_ALT
 #endif
 	bool flip = config.ui_options & UI_OPTIONS_FLIP;

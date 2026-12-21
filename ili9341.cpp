@@ -497,6 +497,9 @@ ili9341_read_memory(int x, int y, int w, int h, uint16_t *out)
 	CS_HIGH;
 }
 
+// The last MEMORY ACCESS CONTROL sent after start-up (0xFF: none yet)
+static uint8_t madctl_now = 0xFF;
+
 void
 ili9341_set_flip(bool flipX, bool flipY) {
 	ili9341_spi_wait_bulk();
@@ -504,12 +507,20 @@ ili9341_set_flip(bool flipX, bool flipY) {
 	if(flipX) memAcc |= ILI9341_MADCTL_MX;
 	if(flipY) memAcc |= ILI9341_MADCTL_MY;
 	send_command(ILI9341_MEMORY_ACCESS_CONTROL, 1, &memAcc);
+	madctl_now = memAcc;
 }
 
 void
 ili9341_set_madctl(uint8_t madctl) {
+#ifdef DT_PLUS4
+	// The usual Plus4 screen (16-bit) came out mirrored with red and blue
+	// swapped when sent the value it already had (bumbblebee, #4): send only
+	// a change there
+	if (!ili9341_rgb666 && madctl == madctl_now) return;
+#endif
 	ili9341_spi_wait_bulk();
 	send_command(ILI9341_MEMORY_ACCESS_CONTROL, 1, &madctl);
+	madctl_now = madctl;
 }
 
 //********************************************************************
