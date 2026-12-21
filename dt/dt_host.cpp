@@ -200,6 +200,25 @@ void lcd_set_rotation(uint8_t r) {
 	ili9341_set_madctl(rot[(r + (flip ? 2 : 0)) & 3] | M_BGR);
 }
 void lcd_set_flip(bool flip) { lcd_set_rotation(flip ? 2 : 0); }
+#ifdef DT_PLUS4
+// About's version line on the Plus4 test builds: "DT-2.01 \x80 Plus4 t7 \x80 5480 8066 6600 18"
+// = the screen's ID1..ID3 replies (two bytes each) and 18 or 16 for the pixel
+// format chosen from them. Settings > Screen is only turned back on a 16-bit
+// screen, so this shows why a screen gets one or the other (bumbblebee, #4).
+extern "C" const char *dt_plus4_about(const char *prefix) {
+	static char s[52];
+	static const char hex[] = "0123456789ABCDEF";
+	char *p = s;
+	for (const char *v = prefix; *v && p < s + 30; ) *p++ = *v++;
+	for (int i = 0; i < 6; i++) {
+		if (!(i & 1)) *p++ = ' ';
+		*p++ = hex[ili9341_panel_id[i] >> 4]; *p++ = hex[ili9341_panel_id[i] & 15];
+	}
+	*p++ = ' '; *p++ = '1'; *p++ = ili9341_rgb666 ? '8' : '6';
+	*p = 0;
+	return s;
+}
+#endif
 void lcd_setBrightness(int b) { (void)b; }   // the V2_2 backlight is not dimmable
 
 //------------------------------------------------------------------------------

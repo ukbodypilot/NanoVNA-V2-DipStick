@@ -52,6 +52,12 @@ Port changes:
   (its usual screen can't be turned, and the port side is worked out for the
   SAA-2N's case): the ports are drawn on the right, PORT 1 below, as seen on a
   real unit. 162,144 of 163,840 bytes.
+- **Plus4 test build 7**: test 6 with a diagnostic on About. On bumbblebee's
+  usual Plus4 screen, Settings > Screen still turned the picture upside down in
+  test 6 (#4): the fix keys on the screen's ID, read at start. About now shows
+  the three ID replies (two bytes each) and the pixel format chosen from them,
+  e.g. `DT-2.01 · Plus4 t7 · 5480 8066 6600 18`, so the next build can tell the
+  two screens apart on real bytes. Nothing else changes. 162,280 bytes.
 
 Tested on a real SAA-2N: the THRU step, Loss / Gain through a cable, the
 PORT 2 screens, Custom range and Tune Mode. Calibrations, settings and saved

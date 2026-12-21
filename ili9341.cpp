@@ -345,16 +345,18 @@ bool ili9341_rgb666;
 // read-back on a Plus4, #4); the usual Plus4 panel answers something else, or
 // nothing at all. Two bytes per read: a match in either, in case this panel
 // clocks a dummy byte first. All three must match.
+uint8_t ili9341_panel_id[6];        // the raw replies, two bytes per read, shown on About (Plus4 test 7)
 static bool panel_is_ili9488(void) {
 	static const uint8_t want[3] = { 0x54, 0x80, 0x66 };
-	for (int i = 0; i < 3; i++) {
-		uint8_t b[2];
+	bool match = true;
+	for (int i = 0; i < 3; i++) {       // read all three, so About can show them
+		uint8_t *b = &ili9341_panel_id[2 * i];
 		send_command(0xDA + i, 0, NULL);
 		ili9341_spi_read(b, 2);
 		CS_HIGH;
-		if (b[0] != want[i] && b[1] != want[i]) return false;
+		if (b[0] != want[i] && b[1] != want[i]) match = false;
 	}
-	return true;
+	return match;
 }
 #endif
 

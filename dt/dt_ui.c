@@ -15,6 +15,9 @@
 #endif
 
 void lcd_set_rotation(uint8_t r);
+#ifdef DT_PLUS4
+const char *dt_plus4_about(const char *prefix);   // PORT CHANGE (plus4 branch only): dt_host.cpp
+#endif
 void lcd_set_flip(bool flip);
 #define DT_ROT_PORTRAIT      3     // MADCTL MX: ports on top (H4 turned a quarter turn clockwise)
 #define DT_ROT_PORTRAIT_ALT  1     // the other portrait orientation, selectable in Settings
@@ -1061,8 +1064,8 @@ static void dt_build_model(void) {
 #elif defined(DT_V2)
 #if DT_SMALL
     M.version = DT_VERSION " \x80 V2_2 2.8\" port";
-#elif defined(DT_PLUS4)   // PORT CHANGE (plus4 branch only): the Plus4 test builds say so on About
-    M.version = DT_VERSION " \x80 V2 Plus4 test build";
+#elif defined(DT_PLUS4)   // PORT CHANGE (plus4 branch only): the Plus4 test builds say so on About,
+    M.version = dt_plus4_about(DT_VERSION " \x80 Plus4 t7 \x80");   // with the screen's ID bytes (test 7, #4)
 #else
     M.version = DT_VERSION " \x80 V2_2 / SAA-2N port";
 #endif
