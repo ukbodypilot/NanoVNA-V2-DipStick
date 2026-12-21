@@ -65,6 +65,11 @@ Port changes:
   screen the orientation command is now sent only when it changes something
   (landscape and back), so Settings > Screen sends nothing there and stays at
   Normal. The ILI9488 is unchanged. About reads `Plus4 t8`. 162,280 bytes.
+- **Plus4 release V2-1.0-plus4**: test build 8, with About reading
+  `DT-2.01 · Plus4 ·` and the screen's ID bytes. Passed on both Plus4 screens
+  (#4): bumbblebee's usual screen (Screen stays at Normal, Loss / Gain 0.0 dB)
+  and KaJa0304's ILI9488 (Screen turns it, THRU, Loss / Gain 0 dB, Filter
+  Check).
 
 Tested on a real SAA-2N: the THRU step, Loss / Gain through a cable, the
 PORT 2 screens, Custom range and Tune Mode. Calibrations, settings and saved

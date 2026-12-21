@@ -206,7 +206,7 @@ void lcd_set_rotation(uint8_t r) {
 }
 void lcd_set_flip(bool flip) { lcd_set_rotation(flip ? 2 : 0); }
 #ifdef DT_PLUS4
-// About's version line on the Plus4 test builds: "DT-2.01 \x80 Plus4 t7 \x80 5480 8066 6600 18"
+// About's version line on the Plus4: "DT-2.01 \x80 Plus4 \x80 5400 8000 6600 18"
 // = the screen's ID1..ID3 replies (two bytes each) and 18 or 16 for the pixel
 // format chosen from them. Settings > Screen is only turned back on a 16-bit
 // screen, so this shows why a screen gets one or the other (bumbblebee, #4).

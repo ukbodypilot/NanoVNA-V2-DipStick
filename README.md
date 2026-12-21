@@ -42,7 +42,7 @@ open: it reads 9.97 ft. The measurement screens
 | **Built for** | The GigaDevice GD32F303 processor of the NanoVNA V2_2 design. Some units are reported to have an Artery AT32F403A instead: see [GD32 or AT32?](#gd32-or-at32) |
 | **Tested on** | Zeenko SAA-2N (shows HW 2_2): GD32F303CCT6 (read off the chip), 4" 480 x 320 ST7796 screen, resistive touch, 3-way jog lever |
 | **Should work on** | Other 4" NanoVNA V2_2 boards with the ST7796 screen (if the picture is upside down, change Settings > Screen) |
-| **Being tested** | NanoVNA V2 Plus4 / Plus4 Pro: a separate [test build](doc/PLUS4.md), run on one real unit so far. Don't flash the normal file to a Plus4 |
+| **Plus4** | NanoVNA V2 Plus4 / Plus4 Pro: a separate file, [V2-1.0-plus4](https://github.com/ukbodypilot/NanoVNA-V2-DipStick/releases/tag/V2-1.0-plus4), tested on two units ([doc/PLUS4.md](doc/PLUS4.md)). Don't flash the normal file to a Plus4 |
 | **Not for** | 2.8" V2 units (the screen is too small for DipStick's 320 x 480 layout), the 3" SAA-2 with SMA connectors (different screen: it stays white; flash its own firmware to go back. AllanRichardson has an [experimental version for it](https://github.com/AllanRichardson/NanoVNA-V2-DipStick/releases), not tested here), V2_2 units with a 3.4" screen (also white with this build; [one owner reports](https://github.com/ukbodypilot/NanoVNA-V2-DipStick/issues/9) that AllanRichardson's version works), NanoVNA-F V2 (DipStick has [its own builds](https://github.com/HamRadioDude/NanoVNA-DipStick/releases) for it), NanoVNA-H / H4 (use [DipStick](https://github.com/HamRadioDude/NanoVNA-DipStick) itself) |
 
 ### GD32 or AT32?
