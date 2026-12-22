@@ -70,6 +70,13 @@ Port changes:
   (#4): bumbblebee's usual screen (Screen stays at Normal, Loss / Gain 0.0 dB)
   and KaJa0304's ILI9488 (Screen turns it, THRU, Loss / Gain 0 dB, Filter
   Check).
+- **Plus4 test build 9**: Highspeedy's Plus4 says "OPEN read like a LOAD" at
+  the SHORT step with the right parts on (#4). That check compares raw readings,
+  and on the Plus4 the port's leakage is still in them; when it is as strong as
+  the reflection, right parts look wrong (reproduced in the emulator). The SHORT
+  step now only stops for the same part measured twice, and the LOAD step finds
+  the other mix-ups. The emulator checks cover both. About reads `Plus4 t9`.
+  162,088 bytes. Not yet run on a unit.
 
 Tested on a real SAA-2N: the THRU step, Loss / Gain through a cable, the
 PORT 2 screens, Custom range and Tune Mode. Calibrations, settings and saved

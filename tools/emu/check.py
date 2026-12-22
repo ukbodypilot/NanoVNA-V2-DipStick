@@ -25,6 +25,7 @@ arm-none-eabi-nm on the PATH.
 GPL v3 or later.
 """
 import hashlib, os, re, subprocess, sys, tempfile
+from concurrent.futures import ThreadPoolExecutor
 from PIL import Image
 import elfinfo
 
@@ -54,6 +55,17 @@ SAA2N_SCRIPT = ','.join([
 # A new unit's touch is on the default, so the first-start crosses come up first: the jog cancels them
 PLUS4_SCRIPT = ('WAIT:300,SHOT:first_start,C,WAIT:300,SHOT:menu,C,WAIT:200,SHOT:calibrate,C,WAIT:200,SHOT:cal_step1,'
                 'C,WAIT:3000,C,WAIT:3000,C,WAIT:3000,SHOT:thru_step,LONG,WAIT:2000,SHOT:calibrated,C,WAIT:2000,SHOT:antenna_check')
+# The wizard's part check on the Plus4, where the port's own leakage is still in the raw
+# readings: (name, leakage, parts fitted, warning at the SHORT step, warning at the LOAD
+# step or None to stop there). Leakage as strong as the reflection made correct parts
+# read "OPEN read like a LOAD" (#4, Highspeedy).
+PLUS4_PARTS = [('low leakage', '0.08:0.05', 'OSL', 0, 0), ('leakage like a SHORT', '-1.1:0', 'OSL', 0, 0),
+               ('leakage like an OPEN', '1.1:0', 'OSL', 0, 0), ('leakage at 90 degrees', '0:1.3', 'OSL', 0, 0),
+               ('LOAD as OPEN', '-1.1:0', 'LSL', 0, 4), ('LOAD as SHORT', '-1.1:0', 'OLL', 0, 2),
+               ('OPEN twice', '-1.1:0', 'OOL', 1, None), ('SHORT as LOAD', '-1.1:0', 'OSS', 0, 2)]
+def parts_script(leak, parts, w2, w3):
+    s = f'LEAK:{leak},PARTS:{parts},WAIT:300,C,WAIT:300,C,WAIT:200,C,WAIT:200,C,WAIT:600,C,WAIT:600,WARN:{w2}'
+    return s if w3 is None else s + f',C,WAIT:600,WARN:{w3}'
 
 results = []
 def result(name, ok, detail=''):
@@ -107,6 +119,15 @@ def main():
     out = tempfile.mkdtemp(prefix='emu-check-')
     print(f"{'Plus4' if plus4 else 'SAA-2N'} image {os.path.basename(img)}; pictures in {out}")
 
+    # Each check is its own emulator process, so the slow ones run side by side (one core is left free)
+    pool = ThreadPoolExecutor(max(1, (os.cpu_count() or 2) - 1))
+    touch = pool.submit(run, 'emu_touchcal.py', img, elf)
+    walk, cases = None, []
+    if plus4 and os.path.exists(os.path.join(HERE, 'emu_plus4.py')):
+        walk = pool.submit(run, 'emu_plus4.py', img, elf, out, PLUS4_SCRIPT)
+        cases = [(c[0], pool.submit(run, 'emu_plus4.py', img, elf, tempfile.mkdtemp(prefix='emu-parts-'), parts_script(*c[1:])))
+                 for c in PLUS4_PARTS]
+
     # start-up keys: none starts the firmware, center and right ask for the bootloader
     for key in ('none', 'center', 'right'):
         code, o = run('emu_boot.py', img, elf, key)
@@ -116,16 +137,19 @@ def main():
             ok = 'magic=0xdeadbabe' in o and 'AIRCR=0x5fa0004' in o and 'error=None' in o
         result(f'start-up, jog {key}', code == 0 and ok, '' if ok else o.strip()[-300:])
 
-    code, o = run('emu_touchcal.py', img, elf)
+    code, o = touch.result()
     result('touch calibration', code == 0, '' if code == 0 else o.strip()[-300:])
 
     if plus4 and not os.path.exists(os.path.join(HERE, 'emu_plus4.py')):
         result('Plus4 main loop', False, 'emu_plus4.py is not in this copy of the emulator')
     elif plus4:
-        code, o = run('emu_plus4.py', img, elf, out, PLUS4_SCRIPT)
+        code, o = walk.result()
         m = re.search(r'returned early: (\d+)', o)
         result('Plus4 main loop', code == 0 and o.rstrip().endswith('ok') and m and m.group(1) == '0',
                '' if m and m.group(1) == '0' else o.strip()[-300:])
+        for name, f in cases:
+            code, o = f.result()
+            result(f'part check, {name}', code == 0, '' if code == 0 else o.strip()[-200:])
         if screens: compare('golden-plus4.txt', fingerprints(out), update, out)
     else:
         # The stock bootloader's image is only in a repository that keeps one

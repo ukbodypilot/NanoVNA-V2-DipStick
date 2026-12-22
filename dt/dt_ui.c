@@ -1065,7 +1065,7 @@ static void dt_build_model(void) {
 #if DT_SMALL
     M.version = DT_VERSION " \x80 V2_2 2.8\" port";
 #elif defined(DT_PLUS4)   // PORT CHANGE (plus4 branch only): the Plus4 test builds say so on About,
-    M.version = dt_plus4_about(DT_VERSION " \x80 Plus4 \x80");   // with the screen's ID bytes (since test 7, #4: they tell a new screen apart)
+    M.version = dt_plus4_about(DT_VERSION " \x80 Plus4 t9 \x80");   // with the screen's ID bytes (since test 7, #4: they tell a new screen apart)
 #else
     M.version = DT_VERSION " \x80 V2_2 / SAA-2N port";
 #endif
@@ -1638,6 +1638,14 @@ static uint8_t dt_cal_check(uint8_t step) {
     if (step == 1) {
       float sum2 = (o[0] + s[0]) * (o[0] + s[0]) + (o[1] + s[1]) * (o[1] + s[1]);
       float dif2 = (o[0] - s[0]) * (o[0] - s[0]) + (o[1] - s[1]) * (o[1] - s[1]);
+#ifdef DT_PLUS4   // PORT CHANGE (plus4 branch only)
+      // The Plus4 build has no self-calibration, so the port's leakage is still in the raw
+      // readings. When it is as strong as the reflection, a correct OPEN and SHORT are far from
+      // equal and opposite and read as a wrong part (#4). Only the same part twice is certain
+      // here; the LOAD step knows the leakage (it is what the LOAD reads) and finds the rest.
+      if (dif2 < 0.01f * sum2) votes_open++;
+      continue;
+#endif
       if (sum2 <= 0.81f * dif2) continue;                              // |o + s| <= 0.9 |o - s|: not clearly wrong
       float mo2 = o[0] * o[0] + o[1] * o[1], ms2 = s[0] * s[0] + s[1] * s[1];
       if (s[0] * o[0] + s[1] * o[1] > 0 && mo2 < 4 * ms2 && ms2 < 4 * mo2) votes_open++;   // the same part twice

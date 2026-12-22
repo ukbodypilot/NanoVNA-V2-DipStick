@@ -15,7 +15,11 @@ This says nothing about the real hardware or NanoRFE's real code.
 
 Usage: emu_plus4.py binary.bin binary.elf outdir [script]
 script: comma list of R L C LONG (jog), WAIT:ms, SHOT:name, DUT:ant|open,
-        REBOOT (power off and on)
+        REBOOT (power off and on), LEAK:re:im (the port's own leakage: what a
+        LOAD reads before calibration), PARTS:xyz (what is really screwed on when
+        the wizard asks for the OPEN, SHORT and LOAD, for example PARTS:LSL = a
+        LOAD in place of the OPEN), WARN:n (stop unless the wizard shows warning n,
+        0 = none)
 """
 import cmath, os, struct, sys
 import elfinfo
@@ -27,6 +31,7 @@ img, elf, outdir = sys.argv[1:4]
 script = sys.argv[4] if len(sys.argv) > 4 else 'WAIT:300,SHOT:menu'
 os.makedirs(outdir, exist_ok=True)
 syms = elfinfo.symbols(elf)
+layout = elfinfo.Layouts(elf)
 FLASH, APP, RAM, SYSCALL, RET = 0x08000000, 0x08008000, 0x20000000, 0x08000150, 0x08000100
 assert syms['vector_table'] == APP, 'not a Plus4 image'
 SLICE, SLICE_US = 12000, 500              # instructions per slice of simulated time: a slow CPU (24 MIPS)
@@ -42,7 +47,8 @@ uc.mem_write(0x1ffff7e0, struct.pack('<H', 256))
 uc.mem_write(SYSCALL, struct.pack('<H', 0x4770)); uc.mem_write(RET, struct.pack('<H', 0xe7fe))
 
 st = {'us': 0, 'tim2': 0, 'sweep': None, 'idx': 0, 'emit': None, 'ops': {}, 'dut': 'ant', 'cal': None,
-      'waits': [], 'seen': None, 'collects': 0, 'bulks': 0, 'erased': set(), 'written': set(), 'madctl': []}
+      'waits': [], 'seen': None, 'collects': 0, 'bulks': 0, 'erased': set(), 'written': set(), 'madctl': [],
+      'leak': 0.08 + 0.05j, 'parts': 'OSL'}
 fb = Image.new('RGB', (320, 480), (255, 0, 255))
 def reg(n): return uc.reg_read(getattr(sys.modules['unicorn.arm_const'], 'UC_ARM_REG_' + n))
 def ret(val=None):
@@ -53,12 +59,13 @@ def rd(a, f): return struct.unpack('<' + f, uc.mem_read(a, struct.calcsize('<' +
 # --- the fake measurement code -------------------------------------------------
 def gamma(f):                             # what is screwed onto PORT 1
     which = st['cal'] if st['cal'] is not None else st['dut']
-    if which in (0, 1, 2): return (0j, 1 + 0j, -1 + 0j)[which]          # CAL_LOAD, CAL_OPEN, CAL_SHORT
+    if which in (0, 1, 2):                                             # CAL_LOAD, CAL_OPEN, CAL_SHORT
+        return {'L': 0j, 'O': 1 + 0j, 'S': -1 + 0j}[st['parts'][(2, 0, 1)[which]]]
     if which == 'open': return 1 + 0j
     z = 50 + 1j * 500 * (f / 14.1e6 - 14.1e6 / f)                      # resonant at 14.1 MHz, 50 ohm
     return (z - 50) / (z + 50)
 def raw(f):                               # the port's own errors, which calibration must remove
-    e00, e11, e10 = 0.08 + 0.05j, 0.1 - 0.07j, 0.9 * cmath.exp(-1j * (0.4 + f / 60e6))
+    e00, e11, e10 = st['leak'], 0.1 - 0.07j, 0.9 * cmath.exp(-1j * (0.4 + f / 60e6))
     g = gamma(f); return e00 + e10 * g / (1 - e11 * g)
 def h_syscall(uc, addr, size, _):
     op, a = reg('R0'), reg('R1'); st['ops'][op] = st['ops'].get(op, 0) + 1
@@ -167,6 +174,12 @@ for s in script.split(','):
     elif k == 'SHOT': fb.save(os.path.join(outdir, v + '.png')); print(f'{v}: t={st["us"] // 1000} ms sweep={st["sweep"]} strips={st["bulks"]}')
     elif k == 'REBOOT': reboot()
     elif k == 'DUT': st['dut'] = v
+    elif k == 'LEAK': st['leak'] = complex(*map(float, v.split(':')))
+    elif k == 'PARTS': st['parts'] = v
+    elif k == 'WARN':
+        w = uc.mem_read(syms['M'] + layout.offset('dt_model_t', 'cal_warn'), 1)[0]
+        print(f'  calibration warning {w}')
+        if w != int(v): print(f'BAD: calibration warning {w}, expected {v}'); sys.exit(1)
     else: interrupt(syms['dt_host_push_event'] & ~1, (EV[k][0] | EV[k][1] << 8,)); step(400)
 short = [w for w in st['waits'] if w[0] != w[1]]
 clock = rd(syms['systemTimeCounter'], 'I')[0]
