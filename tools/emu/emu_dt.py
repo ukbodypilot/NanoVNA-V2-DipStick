@@ -165,6 +165,9 @@ def h_sweep_blocking(uc, a, s, _):                 # a sweep the firmware waits 
 hooks['dt_host_sweep_blocking'] = h_sweep_blocking
 for n, fn in (('UIActions::set_sweep_frequency', h_set_freq), ('UIActions::set_sweep_points', h_set_points)):
     if n in syms: hooks[n] = fn
+# The 2.8" V2_2 build: no touch calibration at the first start, and a held touch has pressure
+for n, v in (('dt_touch_needs_cal', 0), ('touch_z', 4000)):
+    if n in syms: hooks[n] = lambda uc, a, s, _, v=v: ret(uc, v)
 for n in ['config_save', 'UIActions::config_save', 'UIActions::caldata_save', 'UIActions::set_sweep_frequency',
           'UIActions::set_sweep_points', 'dt_host_sweep_blocking', 'dt_host_collect_blocking', 'delay',
           'UIActions::enterBootload']:
