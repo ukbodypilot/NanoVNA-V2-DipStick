@@ -76,7 +76,11 @@ Port changes:
   the reflection, right parts look wrong (reproduced in the emulator). The SHORT
   step now only stops for the same part measured twice, and the LOAD step finds
   the other mix-ups. The emulator checks cover both. About reads `Plus4 t9`.
-  162,088 bytes. Not yet run on a unit.
+  162,088 bytes.
+- **Plus4 release V2-1.1-plus4**: test build 9, with About reading
+  `DT-2.01 · Plus4 1.1 ·` and the screen's ID bytes. Highspeedy's Plus4 now
+  calibrates without the false warning, and KaJa0304's ILI9488 unit runs it with
+  no change (#4). Calibrations are kept.
 
 Tested on a real SAA-2N: the THRU step, Loss / Gain through a cable, the
 PORT 2 screens, Custom range and Tune Mode. Calibrations, settings and saved

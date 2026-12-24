@@ -1065,7 +1065,7 @@ static void dt_build_model(void) {
 #if DT_SMALL
     M.version = DT_VERSION " \x80 V2_2 2.8\" port";
 #elif defined(DT_PLUS4)   // PORT CHANGE (plus4 branch only): the Plus4 test builds say so on About,
-    M.version = dt_plus4_about(DT_VERSION " \x80 Plus4 t9 \x80");   // with the screen's ID bytes (since test 7, #4: they tell a new screen apart)
+    M.version = dt_plus4_about(DT_VERSION " \x80 Plus4 1.1 \x80");   // with the screen's ID bytes (since test 7, #4: they tell a new screen apart)
 #else
     M.version = DT_VERSION " \x80 V2_2 / SAA-2N port";
 #endif

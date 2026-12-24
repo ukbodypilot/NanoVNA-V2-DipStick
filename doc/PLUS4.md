@@ -1,9 +1,10 @@
 # DipStick on the NanoVNA V2 Plus4
 
-> **Release: [V2-1.0-plus4](https://github.com/ukbodypilot/NanoVNA-V2-DipStick/releases/tag/V2-1.0-plus4)**
-> (DipStick DT-2.01). Tested on two real Plus4s with the two screens they come
-> with ([#4](https://github.com/ukbodypilot/NanoVNA-V2-DipStick/issues/4)):
-> bumbblebee's usual screen and KaJa0304's ILI9488. Flashing, calibration with
+> **Release: [V2-1.1-plus4](https://github.com/ukbodypilot/NanoVNA-V2-DipStick/releases/tag/V2-1.1-plus4)**
+> (DipStick DT-2.01). Run on three real Plus4s, covering the two screens they
+> come with ([#4](https://github.com/ukbodypilot/NanoVNA-V2-DipStick/issues/4)):
+> bumbblebee's usual screen, KaJa0304's ILI9488, and Highspeedy's, whose false
+> calibration warning 1.1 fixes. Flashing, calibration with
 > the THRU step, an antenna, a cable, Loss / Gain through a cable (0 dB) and
 > Filter Check all worked. It is for a genuine NanoRFE V2 Plus4 / Plus4 Pro
 > only. It is not for the SAA-2N or other V2 boards: use the
