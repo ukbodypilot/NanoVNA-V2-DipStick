@@ -22,7 +22,7 @@ support. Everything this port builds on is listed under [Credits](#credits).
 >   and new versions come from his page.
 >
 > **Plus4 owners: you're in the right place.** The
-> [Plus4 build](https://github.com/ukbodypilot/NanoVNA-V2-DipStick/releases/tag/V2-1.1-plus4)
+> [Plus4 build](https://github.com/ukbodypilot/NanoVNA-V2-DipStick/releases/tag/V2-1.2-plus4)
 > still comes from this repository. It is unofficial, so please report problems
 > with it [here](../../issues), not to HamRadioDude or the NanoVNA V2 developers.
 >
@@ -55,7 +55,7 @@ open: it reads 9.97 ft. The measurement screens
 | **Built for** | The GigaDevice GD32F303 processor of the NanoVNA V2_2 design. Some units are reported to have an Artery AT32F403A instead: see [GD32 or AT32?](#gd32-or-at32) |
 | **Tested on** | Zeenko SAA-2N (shows HW 2_2): GD32F303CCT6 (read off the chip), 4" 480 x 320 ST7796 screen, resistive touch, 3-way jog lever |
 | **Should work on** | Other 4" NanoVNA V2_2 boards with the ST7796 screen (if the picture is upside down, change Settings > Screen) |
-| **Plus4** | NanoVNA V2 Plus4 / Plus4 Pro: a separate file, [V2-1.1-plus4](https://github.com/ukbodypilot/NanoVNA-V2-DipStick/releases/tag/V2-1.1-plus4), tested on three units ([doc/PLUS4.md](https://github.com/ukbodypilot/NanoVNA-V2-DipStick/blob/plus4/doc/PLUS4.md)). Don't flash the normal file to a Plus4 |
+| **Plus4** | NanoVNA V2 Plus4 / Plus4 Pro: a separate file, [V2-1.2-plus4](https://github.com/ukbodypilot/NanoVNA-V2-DipStick/releases/tag/V2-1.2-plus4), tested on three units ([doc/PLUS4.md](https://github.com/ukbodypilot/NanoVNA-V2-DipStick/blob/plus4/doc/PLUS4.md)). Don't flash the normal file to a Plus4 |
 | **Not for** | 2.8" V2 units (this build is laid out for a 320 x 480 screen, so theirs turns white with lines; miertink has a [separate 2.8" V2_2 build](https://github.com/miertink/NanoVNA-V2-DipStick) with a [browser flasher](https://miertink.github.io/NanoVNA-V2-DipStick/), an experimental test version, not tested here), the 3" SAA-2 with SMA connectors (different screen: it stays white; flash its own firmware to go back. AllanRichardson has an [experimental version for it](https://github.com/AllanRichardson/NanoVNA-V2-DipStick/releases), not tested here), V2_2 units with a 3.4" screen (also white with this build; [one owner reports](https://github.com/ukbodypilot/NanoVNA-V2-DipStick/issues/9) that AllanRichardson's version works), NanoVNA-F V2 (DipStick has [its own builds](https://github.com/HamRadioDude/NanoVNA-DipStick/releases) for it), NanoVNA-H / H4 (use [DipStick](https://github.com/HamRadioDude/NanoVNA-DipStick) itself) |
 
 ### GD32 or AT32?
