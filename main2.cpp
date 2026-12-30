@@ -1467,11 +1467,18 @@ static void transform_domain() {
 }
 
 static void apply_edelay(int i, complexf& refl, complexf& thru) {
+#ifdef DT_V2
+	// DipStick has no electrical delay setting: the stock UI that sets it
+	// (ui.cpp) is not built. Leaving it out drops sinf/cosf, their argument
+	// reduction and the double maths here: about 4.9 KB of flash.
+	(void)i; (void)refl; (void)thru;
+#else
 	if (electrical_delay == 0.0) return;
 	float w = 2 * M_PI * electrical_delay * UIActions::frequencyAt(i) * 1E-12;
 	complexf s = polar(1.f, w);
 	refl *= s;
 	thru *= s;
+#endif
 }
 
 void
